@@ -51,7 +51,7 @@ struct History: View {
                 Label(duration(a.elapsed(.now)), systemImage: "clock")
                 Label(ua(a.volume.rounded()) + " кг", systemImage: "scalemass")
                 if stars > 0 { Label("\(stars)", systemImage: "trophy.fill").foregroundStyle(Color.record).accessibilityLabel("Рекордів \(stars)") }
-            }.font(.subheadline).monospacedDigit()
+            }.font(.subheadline).monospacedDigit().lineLimit(1).minimumScaleFactor(0.75)
             ForEach(a.plan.blocks) { b in
                 HStack(alignment: .firstTextBaseline) {
                     Text("\(b.rows.filter { $0.kind != "W" }.count) × " + b.ex.name).fixedSize(horizontal: false, vertical: true)
@@ -69,24 +69,31 @@ struct History: View {
         let marked = Dictionary(grouping: s.db.history) { $0.stamp("yyyy-MM-dd") }
         return VStack(alignment: .leading, spacing: 8) {
             Text(label(start, "LLLL yyyy")).font(.headline)
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: 7), spacing: 2) {
-                ForEach(shortDays, id: \.self) { Text($0).font(.caption).foregroundStyle(Color.quiet) }
-                ForEach(-offset..<count, id: \.self) { n in
-                    if n < 0 { Color.clear.frame(height: 1) } else {
-                        let date = shifted(start, n), key = day(date), done = marked[key] != nil
-                        Button { self.date = key; part = 0 } label: {
-                            Text("\(n + 1)").font(.body.weight(done ? .bold : .regular)).monospacedDigit()
-                                .foregroundStyle(done ? Color.ink : Color.words)
-                                .frame(width: 38, height: 38).background(done ? Color.mintInk : .clear, in: Circle())
-                                .overlay(Circle().stroke(calendar.isDateInToday(date) ? Color.accentInk : .clear, lineWidth: 2))
-                                .frame(maxWidth: .infinity, minHeight: 44).contentShape(Rectangle())
+            // Звичайні рядки замість LazyVGrid: усередині List вона на широких екранах нескінченно перераховує висоту.
+            HStack(spacing: 0) { ForEach(shortDays, id: \.self) { Text($0).font(.caption).foregroundStyle(Color.quiet).frame(maxWidth: .infinity) } }
+            VStack(spacing: 2) {
+                ForEach(0..<(offset + count + 6) / 7, id: \.self) { w in
+                    HStack(spacing: 0) {
+                        ForEach(0..<7, id: \.self) { c in
+                            let n = w * 7 + c - offset
+                            if n >= 0 && n < count { cell(shifted(start, n), n + 1, marked) } else { Color.clear.frame(maxWidth: .infinity).frame(height: 44) }
                         }
-                        .buttonStyle(.plain).disabled(!done)
-                        .accessibilityLabel(label(date, "d MMMM") + (done ? ", " + (marked[key]?.map(\.plan.title).joined(separator: ", ") ?? "") : ", без тренування"))
                     }
                 }
             }
         }.padding(.vertical, 4)
+    }
+    func cell(_ date: Date, _ n: Int, _ marked: [String: [Session]]) -> some View {
+        let key = day(date), titles = marked[key]?.map(\.plan.title).joined(separator: ", ")
+        return Button { self.date = key; part = 0 } label: {
+            Text("\(n)").font(.body.weight(titles != nil ? .bold : .regular)).monospacedDigit().dynamicTypeSize(...DynamicTypeSize.xxLarge)
+                .foregroundStyle(titles != nil ? Color.ink : Color.words)
+                .frame(width: 38, height: 38).background(titles != nil ? Color.mintInk : .clear, in: Circle())
+                .overlay(Circle().stroke(calendar.isDateInToday(date) ? Color.accentInk : .clear, lineWidth: 2))
+                .frame(maxWidth: .infinity).frame(height: 44).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).disabled(titles == nil)
+        .accessibilityLabel(label(date, "d MMMM") + ", " + (titles ?? "без тренування"))
     }
 }
 

@@ -20,6 +20,14 @@ final class Flow: XCTestCase {
         XCTAssertTrue(b.waitForExistence(timeout: 10), name); b.tap()
     }
 
+    /// Прокручує потроху, доки елемент не стане доступним для натискання.
+    @MainActor func reach(_ app: XCUIApplication, _ e: XCUIElement) {
+        for _ in 0..<10 where !(e.exists && e.isHittable) {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.65)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45)))
+        }
+        XCTAssertTrue(e.exists && e.isHittable, e.description)
+    }
+
     /// Головний сценарій: жим 70 × 8/8/6 минулого разу, ціль третього підходу 70 × 7, факт 6.
     @MainActor func testWorkout() {
         let app = open(["-TaktMusic"])
@@ -54,14 +62,15 @@ final class Flow: XCTestCase {
         app.buttons["Завершити"].tap()
         let save = app.buttons["save"]
         XCTAssertTrue(save.waitForExistence(timeout: 5)); shot("07 Завершення")
-        for _ in 0..<4 where !save.isHittable { app.swipeUp() }
-        save.tap()
+        XCTAssertTrue(save.isHittable, "Збереження видно без прокрутки"); save.tap()
         XCTAssertTrue(app.navigationBars["Підсумок"].waitForExistence(timeout: 10)); shot("08 Підсумок")
         XCTAssertTrue(text(app, "±0 кг").exists, "8/8/6 проти 8/8/6")
     }
     @MainActor func testTabs() {
         let app = open(["-TaktMusic"])
         for (i, name) in ["Вправи", "Історія", "Музика", "Профіль"].enumerated() { tab(app, name); sleep(1); shot("1\(i) " + name) }
+        tab(app, "Історія"); app.buttons["Календар"].tap(); sleep(2); shot("14 Календар після всіх вкладок")
+        XCTAssertEqual(app.state, .runningForeground, "Календар відкрито")
     }
     @MainActor func testCalendar() {
         let app = open(["-TaktMusic"])
@@ -97,7 +106,7 @@ final class Flow: XCTestCase {
         app.terminate()
         let big = open(["-TaktMusic", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"])
         XCTAssertTrue(big.buttons["start"].waitForExistence(timeout: 15)); shot("32 Великий текст")
-        for _ in 0..<4 where !big.buttons["start"].isHittable { big.swipeUp() }
+        reach(big, big.buttons["start"])
         big.buttons["start"].tap(); XCTAssertTrue(big.buttons["complete"].waitForExistence(timeout: 5)); shot("33 Тренування, великий текст")
     }
 }

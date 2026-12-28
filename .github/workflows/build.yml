@@ -8,18 +8,6 @@ concurrency:
 permissions:
   contents: read
 jobs:
-  core:
-    runs-on: macos-15-intel
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v4
-      - name: Найновіший стабільний Xcode 26
-        run: |
-          x=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | grep -vi beta | sort -V | tail -1)
-          [ -n "$x" ] && sudo xcode-select -s "$x"
-          xcodebuild -version
-      - run: python3 verify.py
-      - run: swift test --package-path Core
   ipa:
     runs-on: macos-15-intel
     timeout-minutes: 30
@@ -31,6 +19,8 @@ jobs:
           [ -n "$x" ] && sudo xcode-select -s "$x"
           xcodebuild -version
       - run: which xcodegen || brew install xcodegen
+      - run: python3 verify.py
+      - run: swift test --package-path Core
       - run: bash verify.sh ipa
       - uses: actions/upload-artifact@v4
         with: { name: ipa, path: dist/*.ipa, retention-days: 5 }

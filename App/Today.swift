@@ -70,6 +70,7 @@ struct Today: View {
                         .frame(height: 12).foregroundStyle(Color.accentInk)
                     }
                     .frame(maxWidth: .infinity)
+                    .dynamicTypeSize(...DynamicTypeSize.xxLarge)
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(label(d, "EEEE d MMMM") + (today ? ", сьогодні" : "") + (finished ? ", виконано" : (plan ? ", заплановано" : "")))
                 }

@@ -39,7 +39,7 @@ struct QuietButton: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.subheadline.weight(.semibold))
-            .padding(.horizontal, 12)
+            .padding(.horizontal, 8)
             .frame(maxWidth: fill ? .infinity : nil, minHeight: 44)
             .background(Color.raised, in: RoundedRectangle(cornerRadius: 12))
             .foregroundStyle(enabled ? Color.words : Color.quiet)

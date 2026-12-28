@@ -162,7 +162,7 @@ struct Workout: View {
                 Button("Замінити") { hide(); replacing = b }.buttonStyle(QuietButton())
                 Button("Відкласти") { hide(); s.change { $0.postpone(i) } }.buttonStyle(QuietButton()).disabled(i + 1 >= a.plan.blocks.count)
                 more(a, b, i)
-            }
+            }.lineLimit(1).minimumScaleFactor(0.75)
             goal(a, b, past)
             table(b, i, past)
             Button("Додати підхід", systemImage: "plus") {
@@ -665,14 +665,19 @@ struct Ending: View {
                         TextField("Наступного разу", text: Binding(get: { s.db.active?.note ?? "" }, set: { v in s.change { $0.note = v } }), axis: .vertical)
                     } header: { Text("Нотатки") }.card()
                     Section {
-                        Button(a.pending.isEmpty ? "Зберегти тренування" : "Зберегти лише виконане") { finish = false; s.close() }
-                            .buttonStyle(MainButton()).disabled(!a.plan.blocks.flatMap(\.rows).contains(where: \.done)).accessibilityIdentifier("save")
                         Button("Повернутися до тренування") { finish = false }.buttonStyle(QuietButton())
                         Button("Відкинути тренування", role: .destructive) { discard = true }.frame(maxWidth: .infinity, minHeight: 44)
                     }.card().listRowSeparator(.hidden)
                 }
             }
             .journal()
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if let a = s.db.active {
+                    Button(a.pending.isEmpty ? "Зберегти тренування" : "Зберегти лише виконане") { finish = false; s.close() }
+                        .buttonStyle(MainButton()).disabled(!a.plan.blocks.flatMap(\.rows).contains(where: \.done)).accessibilityIdentifier("save")
+                        .padding(.horizontal, 16).padding(.vertical, 10).background(Color.panel)
+                }
+            }
             .navigationTitle("Завершення").navigationBarTitleDisplayMode(.inline)
             .confirmationDialog("Відкинути тренування?", isPresented: $discard, titleVisibility: .visible) {
                 Button("Відкинути без збереження", role: .destructive) { finish = false; s.close(discard: true) }
