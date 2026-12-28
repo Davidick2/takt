@@ -35,9 +35,16 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: ipa, path: dist/*.ipa, retention-days: 5 }
   ui:
-    needs: ipa
+    name: ui ${{ matrix.part }}
     runs-on: macos-15-intel
     timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { part: workout, phone: regular, only: "TaktTests TaktUI/Flow/testWorkout TaktUI/Flow/testLightAndLargeText" }
+          - { part: tabs, phone: regular, only: "TaktUI/Flow/testCalendar TaktUI/Flow/testProgress TaktUI/Flow/testTechnique TaktUI/Flow/testTabs TaktUI/Flow/testEmpty" }
+          - { part: small, phone: small, only: "" }
     steps:
       - uses: actions/checkout@v4
       - name: Найновіший стабільний Xcode 26
@@ -47,6 +54,12 @@ jobs:
           xcodebuild -version
       - run: which xcodegen || brew install xcodegen
       - run: bash verify.sh ui
+        env:
+          PHONE: ${{ matrix.phone }}
+          ONLY: ${{ matrix.only }}
+      - if: failure()
+        name: Звіти про аварії
+        run: python3 crash.py
       - if: always()
         run: |
           for r in dist/*.xcresult; do
@@ -55,4 +68,4 @@ jobs:
           done
       - if: always()
         uses: actions/upload-artifact@v4
-        with: { name: shots, path: dist/shots, retention-days: 5 }
+        with: { name: "shots-${{ matrix.part }}", path: dist/shots, retention-days: 5 }

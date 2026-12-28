@@ -62,10 +62,23 @@ final class Flow: XCTestCase {
     @MainActor func testTabs() {
         let app = open(["-TaktMusic"])
         for (i, name) in ["Вправи", "Історія", "Музика", "Профіль"].enumerated() { tab(app, name); sleep(1); shot("1\(i) " + name) }
+    }
+    @MainActor func testCalendar() {
+        let app = open(["-TaktMusic"])
         tab(app, "Історія")
-        app.buttons["Календар"].tap(); sleep(1); shot("15 Календар")
-        app.buttons["Прогрес"].tap(); sleep(1); shot("16 Прогрес")
+        app.buttons["Календар"].tap(); sleep(2); shot("15 Календар")
+        XCTAssertEqual(app.state, .runningForeground, "Календар відкрито")
+        XCTAssertTrue(app.buttons["Прогрес"].exists)
+    }
+    @MainActor func testProgress() {
+        let app = open(["-TaktMusic"])
+        tab(app, "Історія")
+        app.buttons["Прогрес"].tap(); sleep(2); shot("16 Прогрес")
         app.swipeUp(); sleep(1); shot("17 Схема м’язів")
+        XCTAssertEqual(app.state, .runningForeground, "Прогрес відкрито")
+    }
+    @MainActor func testTechnique() {
+        let app = open(["-TaktMusic"])
         tab(app, "Вправи")
         let field = app.searchFields.firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 5)); field.tap(); field.typeText("press banca")

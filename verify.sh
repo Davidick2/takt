@@ -3,6 +3,8 @@
 # bash verify.sh generate   лише створити Takt.xcodeproj
 # bash verify.sh ipa        непідписаний .ipa для Sideloadly або AltStore
 # bash verify.sh ui [UDID]  тести й знімки на симуляторах
+#   PHONE=regular|small     лише один розмір екрана
+#   ONLY="TaktTests ..."    лише вибрані тести
 set -euo pipefail
 cd "$(dirname "$0")"
 mode=${1:-all}
@@ -39,10 +41,13 @@ keys = sorted((k for k in all if ".iOS-" in k and any("iPhone" in d["name"] for 
 phones = {d["name"]: d["udid"] for d in all[keys[-1]] if "iPhone" in d["name"]}
 def pick(*names): return next((phones[n] for n in names if n in phones), None)
 ids = [pick("iPhone 17", "iPhone 16") or next(iter(phones.values())), pick("iPhone SE (3rd generation)", "iPhone 17e", "iPhone 16e")]
-print(*dict.fromkeys(i for i in ids if i))')
+size = sys.argv[1]
+ids = ids[:1] if size == "regular" else ids[1:] if size == "small" else ids
+print(*dict.fromkeys(i for i in ids if i))' "${PHONE:-both}")
   fi
   dest=()
-  for id in "$@"; do dest+=(-destination "platform=iOS Simulator,id=$id"); done
+  for id in "$@"; do dest+=(-destination "platform=iOS Simulator,id=$id"); xcrun simctl bootstatus "$id" -b >/dev/null; done
+  for t in ${ONLY:-}; do dest+=("-only-testing:$t"); done
   rm -rf dist/Takt.xcresult
   xcodebuild -quiet -project Takt.xcodeproj -scheme Takt "${dest[@]}" -derivedDataPath .build/sim -resultBundlePath dist/Takt.xcresult CODE_SIGNING_ALLOWED=NO test
 fi
