@@ -1,0 +1,137 @@
+name: Takt
+options:
+  developmentLanguage: uk
+  deploymentTarget:
+    iOS: "17.0"
+    watchOS: "10.0"
+packages:
+  TaktCore:
+    path: Core
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    CODE_SIGN_STYLE: Automatic
+    SWIFT_EMIT_LOC_STRINGS: YES
+targets:
+  Takt:
+    type: application
+    platform: iOS
+    configFiles:
+      Debug: Settings.xcconfig
+      Release: Settings.xcconfig
+    sources:
+      - App
+      - Shared
+      - Live
+      - Localizable.xcstrings
+      - path: Private/Days.takt
+        optional: true
+        buildPhase: resources
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: ua.takt.journal
+      ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+      TARGETED_DEVICE_FAMILY: "1"
+    info:
+      path: Config/Phone.plist
+      properties:
+        CFBundleDisplayName: Такт
+        UILaunchScreen: {}
+        CFBundleDevelopmentRegion: uk
+        CFBundleLocalizations: [uk]
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        ITSAppUsesNonExemptEncryption: false
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        NSSupportsLiveActivities: true
+        NSHealthShareUsageDescription: Показати виміряні пульс і активну енергію за час заняття.
+        NSHealthUpdateUsageDescription: Записати завершене силове тренування з вашого дозволу.
+        SPOTIFY_CLIENT_ID: $(SPOTIFY_CLIENT_ID)
+        SPOTIFY_REDIRECT_URI: $(SPOTIFY_REDIRECT_URI)
+        CFBundleURLTypes:
+          - CFBundleTypeRole: Editor
+            CFBundleURLSchemes: [ua.takt.journal.connect]
+    entitlements:
+      path: Config/Takt.entitlements
+      properties:
+        com.apple.developer.healthkit: true
+    dependencies:
+      - package: TaktCore
+      - target: TaktActivity
+        embed: true
+      - target: TaktWatch
+        embed: true
+        link: false
+  TaktActivity:
+    type: app-extension
+    platform: iOS
+    sources: [Widget, Live, Localizable.xcstrings]
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: ua.takt.journal.activity
+      SKIP_INSTALL: YES
+      TARGETED_DEVICE_FAMILY: "1"
+      APPLICATION_EXTENSION_API_ONLY: YES
+    info:
+      path: Config/Activity.plist
+      properties:
+        CFBundleDisplayName: Такт
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+  TaktWatch:
+    type: application
+    platform: watchOS
+    sources: [Watch, Shared, Localizable.xcstrings]
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: ua.takt.journal.watchkitapp
+      SKIP_INSTALL: YES
+      ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+      TARGETED_DEVICE_FAMILY: "4"
+    info:
+      path: Config/Watch.plist
+      properties:
+        CFBundleDisplayName: Такт
+        NSHealthShareUsageDescription: Використати вимірювання годинника під час силового заняття.
+        NSHealthUpdateUsageDescription: Почати дзеркальну сесію тренування за вашим вибором.
+        WKBackgroundModes: [workout-processing]
+        WKApplication: true
+        WKCompanionAppBundleIdentifier: ua.takt.journal
+    entitlements:
+      path: Config/Watch.entitlements
+      properties:
+        com.apple.developer.healthkit: true
+    dependencies:
+      - package: TaktCore
+  TaktTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [Tests]
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: ua.takt.journal.tests
+      GENERATE_INFOPLIST_FILE: YES
+      TEST_HOST: "$(BUILT_PRODUCTS_DIR)/Takt.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Takt"
+      BUNDLE_LOADER: $(TEST_HOST)
+    dependencies:
+      - target: Takt
+      - package: TaktCore
+  TaktUI:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UI]
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: ua.takt.journal.ui
+      GENERATE_INFOPLIST_FILE: YES
+      TEST_TARGET_NAME: Takt
+    dependencies:
+      - target: Takt
+schemes:
+  Takt:
+    build:
+      targets:
+        Takt: all
+    test:
+      targets: [TaktTests, TaktUI]
+  TaktWatch:
+    build:
+      targets:
+        TaktWatch: all

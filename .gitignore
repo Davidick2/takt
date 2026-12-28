@@ -1,0 +1,11 @@
+Private/
+Local.xcconfig
+*.xcodeproj/
+Config/
+.build/
+*.xcresult/
+.DS_Store
+DerivedData/
+*.xcuserstate
+dist/
+*.ipa

@@ -1,0 +1,48 @@
+#!/bin/bash
+# bash verify.sh            повна перевірка
+# bash verify.sh generate   лише створити Takt.xcodeproj
+# bash verify.sh ipa        непідписаний .ipa для Sideloadly або AltStore
+# bash verify.sh ui [UDID]  тести й знімки на симуляторах
+set -euo pipefail
+cd "$(dirname "$0")"
+mode=${1:-all}
+[ "$#" -gt 0 ] && shift
+mkdir -p Config dist
+xcodegen generate
+[ "$mode" = generate ] && exit 0
+
+if [ "$mode" = all ]; then
+  python3 verify.py
+  swift test --package-path Core
+fi
+if [ "$mode" = all ] || [ "$mode" = ipa ]; then
+  xcodebuild -quiet -project Takt.xcodeproj -scheme Takt -configuration Release -destination 'generic/platform=iOS' \
+    -derivedDataPath .build/device CODE_SIGNING_ALLOWED=NO build
+  app=.build/device/Build/Products/Release-iphoneos/Takt.app
+  rm -rf dist/Payload dist/*.ipa && mkdir -p dist/Payload && cp -R "$app" dist/Payload/
+  (cd dist && zip -qry Takt-with-watch.ipa Payload)
+  # Безкоштовний Apple ID не встановлює застосунок годинника через сторонні інсталятори.
+  rm -rf dist/Payload/Takt.app/Watch
+  # Тимчасовий підпис лише передає інсталятору список дозволів. Справжній підпис додає ваш Apple ID.
+  codesign -f -s - dist/Payload/Takt.app/PlugIns/TaktActivity.appex
+  codesign -f -s - --entitlements Config/Takt.entitlements dist/Payload/Takt.app
+  (cd dist && zip -qry Takt.ipa Payload && rm -rf Payload)
+  ls -l dist
+fi
+if [ "$mode" = all ] || [ "$mode" = ui ]; then
+  if [ "$#" -eq 0 ]; then
+    # Звичайний і найкомпактніший доступний iPhone найновішої iOS.
+    set -- $(xcrun simctl list devices available -j | python3 -c '
+import json, sys
+all = json.load(sys.stdin)["devices"]
+keys = sorted((k for k in all if ".iOS-" in k and any("iPhone" in d["name"] for d in all[k])), key=lambda k: [int(x) for x in k.split("iOS-")[1].split("-")])
+phones = {d["name"]: d["udid"] for d in all[keys[-1]] if "iPhone" in d["name"]}
+def pick(*names): return next((phones[n] for n in names if n in phones), None)
+ids = [pick("iPhone 17", "iPhone 16") or next(iter(phones.values())), pick("iPhone SE (3rd generation)", "iPhone 17e", "iPhone 16e")]
+print(*dict.fromkeys(i for i in ids if i))')
+  fi
+  dest=()
+  for id in "$@"; do dest+=(-destination "platform=iOS Simulator,id=$id"); done
+  rm -rf dist/Takt.xcresult
+  xcodebuild -quiet -project Takt.xcodeproj -scheme Takt "${dest[@]}" -derivedDataPath .build/sim -resultBundlePath dist/Takt.xcresult CODE_SIGNING_ALLOWED=NO test
+fi

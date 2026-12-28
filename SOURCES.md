@@ -1,0 +1,11 @@
+# Матеріали й документація
+
+Приватний план і варіанти навантаження надані власником у Takt_Codex_UA.txt. Це цілі, жодні результати з опису не імпортовано як історію.
+
+Іконки, схеми положень і м’язів, тексти підказок створені для цього проєкту. Зображення вправ не запозичено. Іконки інтерфейсу використовують SF Symbols через системні API. Обкладинки надходять від Spotify лише під час використання інтеграції. Сторонні аудіозаписи й відео в проєкт не входять.
+
+- [Експорт Strong](https://help.strongapp.io/article/235-export-workout-data)
+- [Spotify Personal](https://developer.spotify.com/personal/documentation/web-api/concepts/access-tiers), [PKCE](https://developer.spotify.com/personal/documentation/web-api/concepts/authorization-code-pkce-flow), [адреса повернення](https://developer.spotify.com/personal/documentation/web-api/concepts/redirect_uri), [квоти](https://developer.spotify.com/personal/documentation/web-api/concepts/rate-limits-personal), [правила](https://developer.spotify.com/policy)
+- [Плейлисти](https://developer.spotify.com/personal/documentation/web-api/reference/get-a-list-of-current-users-playlists), [поточний стан](https://developer.spotify.com/personal/documentation/web-api/reference/get-information-about-the-users-current-playback), [пристрої](https://developer.spotify.com/personal/documentation/web-api/reference/get-a-users-available-devices), [відтворення](https://developer.spotify.com/personal/documentation/web-api/reference/start-a-users-playback), [пауза](https://developer.spotify.com/personal/documentation/web-api/reference/pause-a-users-playback), [наступний](https://developer.spotify.com/personal/documentation/web-api/reference/skip-users-playback-to-next-track), [попередній](https://developer.spotify.com/personal/documentation/web-api/reference/skip-users-playback-to-previous-track)
+- [HealthKit](https://developer.apple.com/documentation/healthkit/building-a-multidevice-workout-app), [ActivityKit](https://developer.apple.com/documentation/activitykit/displaying-live-data-with-live-activities), [панель вкладок](https://developer.apple.com/design/human-interface-guidelines/tab-bars)
+- [Специфікація XcodeGen](https://github.com/yonaskolb/XcodeGen/blob/master/Docs/ProjectSpec.md)
