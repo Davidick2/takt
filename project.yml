@@ -14,6 +14,7 @@ settings:
     CURRENT_PROJECT_VERSION: "1"
     CODE_SIGN_STYLE: Automatic
     SWIFT_EMIT_LOC_STRINGS: YES
+    ENABLE_USER_SCRIPT_SANDBOXING: NO
 targets:
   Takt:
     type: application
@@ -26,9 +27,13 @@ targets:
       - Shared
       - Live
       - Localizable.xcstrings
-      - path: Private/Days.takt
-        optional: true
-        buildPhase: resources
+    postCompileScripts:
+      - name: Особистий план
+        basedOnDependencyAnalysis: false
+        script: |
+          if [ -f "$SRCROOT/Private/Days.takt" ]; then
+            cp "$SRCROOT/Private/Days.takt" "$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/"
+          fi
     settings:
       PRODUCT_BUNDLE_IDENTIFIER: ua.takt.journal
       ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
