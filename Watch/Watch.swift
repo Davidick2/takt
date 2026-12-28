@@ -108,7 +108,7 @@ struct WatchWorkout: View {
     func rest(_ date: Date) -> some View {
         VStack(spacing: 2) {
             TimelineView(.periodic(from: .now, by: 1)) { t in
-                Text(clock(a.left(t.date))).font(.system(size: 34, weight: .bold)).monospacedDigit().foregroundStyle(.mint)
+                Text(clock(a.left(t.date))).font(.system(size: 40, weight: .heavy).width(.expanded).monospacedDigit()).lineLimit(1).minimumScaleFactor(0.6).foregroundStyle(.mint)
                     .onChange(of: a.left(t.date), initial: true) { _, v in
                         if v == 0 && r.signalled != date { r.signalled = date; WKInterfaceDevice.current().play(.notification) }
                     }
@@ -132,9 +132,12 @@ struct WatchWorkout: View {
         let list = fields(b.ex.mode), now = list[min(field, list.count - 1)]
         return VStack(spacing: 4) {
             Text(b.ex.name).font(.headline).multilineTextAlignment(.center)
+            HStack(spacing: 3) {
+                ForEach(b.rows) { x in Capsule().fill(x.done ? Color.mint : (x.id == b.rows[j].id ? Color.white : Color.gray.opacity(0.4))).frame(height: 4) }
+            }.accessibilityElement(children: .ignore).accessibilityLabel("Виконано \(b.rows.filter(\.done).count) із \(b.rows.count)")
             Text("Минуле " + (b.previous(j, in: r.local.state.previous[b.ex.key])?.result(b.ex.mode) ?? "—")).font(.footnote).foregroundStyle(.secondary)
             Button { field = (field + 1) % list.count; focus = true } label: {
-                VStack(spacing: 0) { Text(row.result(b.ex.mode)).font(.title3.bold()).monospacedDigit(); Text(now.1).font(.footnote).foregroundStyle(.mint) }
+                VStack(spacing: 0) { Text(row.result(b.ex.mode)).font(.system(size: 26, weight: .heavy).width(.expanded).monospacedDigit()).lineLimit(1).minimumScaleFactor(0.5); Text(now.1).font(.footnote).foregroundStyle(.mint) }
             }
             .focusable().focused($focus)
             .digitalCrownRotation($crown, from: -100000, through: 100000, by: 1, sensitivity: .low, isContinuous: false, isHapticFeedbackEnabled: true)

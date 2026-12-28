@@ -50,23 +50,24 @@ struct Resume: View {
     let open: () -> Void
     var body: some View {
         Button(action: open) {
-            HStack(spacing: 10) {
-                Mark(progress: progress)
+            HStack(spacing: 12) {
+                Mark(progress: progress, color: .ink, track: Color.ink.opacity(0.25))
                 VStack(alignment: .leading, spacing: 1) {
                     Text(a.current?.ex.name ?? a.plan.title).font(.subheadline.bold()).lineLimit(1)
-                    Text(nextLabel(a)).font(.subheadline).foregroundStyle(Color.quiet).lineLimit(1)
+                    Text(nextLabel(a)).font(.subheadline).lineLimit(1)
                 }
                 Spacer(minLength: 4)
                 TimelineView(.periodic(from: .now, by: 1)) { t in
-                    Text(clock(a.left(t.date) > 0 ? a.left(t.date) : a.elapsed(t.date))).font(.headline).monospacedDigit()
-                        .foregroundStyle(a.left(t.date) > 0 ? Color.accentInk : Color.words)
+                    HStack(spacing: 6) {
+                        if a.left(t.date) > 0 { Image(systemName: "timer").font(.subheadline.bold()).accessibilityHidden(true) }
+                        Text(clock(a.left(t.date) > 0 ? a.left(t.date) : a.elapsed(t.date))).digits(20)
+                    }
                 }
-                Image(systemName: "chevron.up")
             }
-            .foregroundStyle(Color.words)
-            .padding(.horizontal, 16).frame(minHeight: 56)
-            .background(Color.panel)
-            .overlay(alignment: .top) { Rectangle().fill(Color.accentInk).frame(height: 1) }
+            .foregroundStyle(Color.ink)
+            .padding(.horizontal, 16).frame(minHeight: 60)
+            .background(Hue.of(a.original).fill, in: RoundedRectangle(cornerRadius: 20))
+            .padding(.horizontal, 12).padding(.vertical, 6)
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Повернутися до тренування. " + (a.current?.ex.name ?? ""))

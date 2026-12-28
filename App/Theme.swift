@@ -19,16 +19,37 @@ extension Color {
     static let record = dynamic(0xF4BD60, 0x855300)
 }
 
+/// Колір тренувального дня: яскрава заливка під темний текст і читабельний відтінок для тексту.
+struct Hue: Equatable {
+    let fill, text: Color
+    static let mint = Hue(fill: .mintInk, text: .accentInk)
+    static let coral = Hue(fill: Color(uiColor: hex(0xFF8A6B)), text: dynamic(0xFF8A6B, 0x9E3417))
+    static let blue = Hue(fill: Color(uiColor: hex(0x9DB1FF)), text: dynamic(0x9DB1FF, 0x3348AE))
+    static let lime = Hue(fill: Color(uiColor: hex(0xC6E84F)), text: dynamic(0xC6E84F, 0x4A5E00))
+    static let all = [mint, coral, blue, lime]
+    static func of(_ p: Plan) -> Hue {
+        if (1...7).contains(p.day) { return [lime, mint, blue, coral, lime, blue, coral][p.day - 1] }
+        return all[p.title.unicodeScalars.reduce(0) { ($0 + Int($1.value)) % 4 }]
+    }
+}
+private struct HueKey: EnvironmentKey { static let defaultValue = Hue.mint }
+extension EnvironmentValues {
+    var hue: Hue { get { self[HueKey.self] } set { self[HueKey.self] = newValue } }
+}
+
 struct MainButton: ButtonStyle {
     @Environment(\.isEnabled) private var enabled
+    @Environment(\.hue) private var hue
+    /// Темна кнопка на кольоровій картці.
+    var dark = false
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.headline)
             .multilineTextAlignment(.center)
             .padding(.horizontal, 12)
             .frame(maxWidth: .infinity, minHeight: 52)
-            .background(enabled ? Color.mintInk : Color.raised, in: RoundedRectangle(cornerRadius: 16))
-            .foregroundStyle(enabled ? Color.ink : Color.quiet)
+            .background(enabled ? (dark ? Color.ink : hue.fill) : Color.raised, in: RoundedRectangle(cornerRadius: 16))
+            .foregroundStyle(enabled ? (dark ? hue.fill : Color.ink) : Color.quiet)
             .contentShape(Rectangle())
             .opacity(configuration.isPressed ? 0.7 : 1)
     }
@@ -36,13 +57,15 @@ struct MainButton: ButtonStyle {
 struct QuietButton: ButtonStyle {
     @Environment(\.isEnabled) private var enabled
     var fill = true
+    /// Для кольорової картки: темний напівпрозорий фон і темний текст.
+    var soft = false
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.subheadline.weight(.semibold))
             .padding(.horizontal, 8)
             .frame(maxWidth: fill ? .infinity : nil, minHeight: 44)
-            .background(Color.raised, in: RoundedRectangle(cornerRadius: 12))
-            .foregroundStyle(enabled ? Color.words : Color.quiet)
+            .background(soft ? Color.ink.opacity(0.14) : Color.raised, in: RoundedRectangle(cornerRadius: 12))
+            .foregroundStyle(soft ? Color.ink : (enabled ? Color.words : Color.quiet))
             .contentShape(Rectangle())
             .opacity(configuration.isPressed ? 0.6 : 1)
     }
@@ -51,6 +74,8 @@ struct QuietButton: ButtonStyle {
 /// Знак Такту: три риски підходів, остання переходить у галочку. Заповнюється разом із прогресом.
 struct Mark: View {
     var progress = 1.0
+    var color = Color.accentInk
+    var track = Color.quiet.opacity(0.35)
     var body: some View {
         Canvas { c, s in
             let top = s.height * 0.12, bottom = s.height * 0.88
@@ -60,9 +85,9 @@ struct Mark: View {
                 var p = Path()
                 p.move(to: CGPoint(x: x, y: top)); p.addLine(to: CGPoint(x: x, y: bottom))
                 if i == 2 { p.addLine(to: CGPoint(x: s.width * 0.92, y: s.height * 0.42)) }
-                c.stroke(p, with: .color(.quiet.opacity(0.35)), style: style)
+                c.stroke(p, with: .color(track), style: style)
                 let part = min(1, max(0, progress * 3 - Double(i)))
-                if part > 0 { c.stroke(p.trimmedPath(from: 0, to: part), with: .color(.accentInk), style: style) }
+                if part > 0 { c.stroke(p.trimmedPath(from: 0, to: part), with: .color(color), style: style) }
             }
         }
         .frame(width: 30, height: 26)
@@ -71,6 +96,7 @@ struct Mark: View {
 }
 /// Тонка смуга, поділена на вправи.
 struct Segments: View {
+    @Environment(\.hue) private var hue
     let parts: [Double]
     var current = -1
     var body: some View {
@@ -79,7 +105,7 @@ struct Segments: View {
                 GeometryReader { g in
                     ZStack(alignment: .leading) {
                         Capsule().fill(i == current ? Color.quiet.opacity(0.55) : Color.raised)
-                        Capsule().fill(Color.accentInk).frame(width: g.size.width * min(1, max(0, parts[i])))
+                        Capsule().fill(hue.text).frame(width: g.size.width * min(1, max(0, parts[i])))
                     }
                 }
             }
@@ -95,11 +121,22 @@ extension View {
         scrollContentBackground(.hidden).background(Color.base.ignoresSafeArea()).foregroundStyle(Color.words)
     }
     func card() -> some View { listRowBackground(Color.panel) }
+    /// Велика поверхня поза списками.
+    func panel(_ color: Color = .panel, radius: CGFloat = 20) -> some View {
+        padding(16).frame(maxWidth: .infinity, alignment: .leading).background(color, in: RoundedRectangle(cornerRadius: radius))
+    }
+    /// Великі широкі цифри, які зростають разом із системним розміром тексту.
+    func digits(_ size: CGFloat) -> some View { modifier(Digits(size)) }
     @MainActor func errors(_ s: Store) -> some View {
         alert("Такт", isPresented: Binding(get: { !s.errorText.isEmpty }, set: { if !$0 { s.errorText = "" } })) {
             Button("Добре") { s.errorText = "" }
         } message: { Text(s.errorText) }
     }
+}
+struct Digits: ViewModifier {
+    @ScaledMetric private var size: CGFloat
+    init(_ size: CGFloat) { _size = ScaledMetric(wrappedValue: size, relativeTo: .title) }
+    func body(content: Content) -> some View { content.font(.system(size: size, weight: .heavy).width(.expanded).monospacedDigit()) }
 }
 /// Рядок, який за великого тексту переноситься вертикально.
 struct Flow<Content: View>: View {
@@ -127,6 +164,8 @@ func label(_ d: Date, _ format: String) -> String {
 }
 func shifted(_ date: Date, _ n: Int) -> Date { calendar.date(byAdding: .day, value: n, to: date) ?? date }
 func weekday(_ d: Date) -> Int { (calendar.component(.weekday, from: d) + 5) % 7 + 1 }
+/// Ціле число з розділеними тисячами, наприклад «12 480».
+func grouped(_ n: Double) -> String { n.rounded().formatted(.number.precision(.fractionLength(0)).locale(Locale(identifier: "uk_UA"))) }
 func signed(_ n: Double) -> String { (n > 0 ? "+" : (n < 0 ? "−" : "±")) + ua(abs(n)) }
 /// Українська форма слова після числа.
 func plural(_ n: Int, _ one: String, _ few: String, _ many: String) -> String {

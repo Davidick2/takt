@@ -13,16 +13,51 @@ struct Profile: View {
     @State private var undo: UUID?
     var streak: Int { s.db.streak(now: .now, calendar: calendar) }
     /// Кількість занять, після яких з’являється відзнака за регулярність.
-    var medals: [Int] { [10, 25, 50, 100, 200, 300, 500].filter { $0 <= s.db.history.count } }
+    static let medals = [10, 25, 50, 100, 200, 300, 500]
+    /// Рівень у кільці, яке заповнюється до наступного рівня.
+    var rank: some View {
+        let n = s.db.history.count, l = Level(n)
+        return HStack(spacing: 16) {
+            ZStack {
+                Circle().stroke(Color.raised, lineWidth: 9)
+                Circle().trim(from: 0, to: Double(n - l.from) / Double(l.to - l.from)).stroke(Color.accentInk, style: StrokeStyle(lineWidth: 9, lineCap: .round)).rotationEffect(.degrees(-90))
+                Text("\(l.number)").digits(34).lineLimit(1).minimumScaleFactor(0.5).padding(12)
+            }.frame(width: 92, height: 92).padding(4).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                TextField("Ім’я", text: $s.db.name).font(.title.weight(.heavy))
+                Text("Рівень \(l.number)").font(.headline).foregroundStyle(Color.accentInk)
+                Text("До рівня \(l.number + 1) ще " + plural(l.to - n, "тренування", "тренування", "тренувань")).font(.subheadline).foregroundStyle(Color.quiet)
+            }
+        }.padding(.vertical, 6)
+    }
+    var medalRow: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 14) {
+                ForEach(Self.medals, id: \.self) { m in
+                    let on = m <= s.db.history.count
+                    VStack(spacing: 6) {
+                        ZStack {
+                            Image(systemName: on ? "hexagon.fill" : "hexagon").resizable().scaledToFit().foregroundStyle(on ? Color(red: 0.96, green: 0.74, blue: 0.38) : Color.quiet.opacity(0.5))
+                            Text("\(m)").font(.headline.weight(.heavy)).monospacedDigit().foregroundStyle(on ? Color.ink : Color.quiet)
+                        }.frame(width: 62, height: 62)
+                        Text(on ? "отримано" : "ще \(m - s.db.history.count)").font(.caption).foregroundStyle(Color.quiet)
+                    }
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("Відзнака за \(m) тренувань, " + (on ? "отримано" : "ще \(m - s.db.history.count)"))
+                }
+            }.padding(.vertical, 4)
+        }
+    }
     var body: some View {
         List {
             Section {
-                TextField("Ім’я", text: $s.db.name).font(.title2.bold())
+                rank
+                medalRow
                 LabeledContent("Завершено тренувань", value: "\(s.db.history.count)").monospacedDigit()
                 Stepper(s.db.goal == 0 ? "Ціль на тиждень не задана" : "Ціль на тиждень " + plural(s.db.goal, "день", "дні", "днів"), value: $s.db.goal, in: 0...7)
                 if s.db.goal > 0 { Label(streak > 0 ? "Серія " + plural(streak, "тиждень", "тижні", "тижнів") : "Серія почнеться після першого виконаного тижня", systemImage: "flame").monospacedDigit() }
-                if let m = medals.last { Label("Відзнака за \(m) тренувань", systemImage: "medal").foregroundStyle(Color.record).monospacedDigit() }
-            } footer: { if s.db.goal > 0 { Text("Дні відпочинку не переривають серію.") } }.card()
+            } footer: { Text("Рівень і відзнаки ростуть лише від кількості тренувань. Вага на них не впливає, дні відпочинку нічого не скасовують.") }.card()
             Measures()
             Section("Зал та інструменти") {
                 NavigationLink("Обладнання Basic-Fit") { Gym() }

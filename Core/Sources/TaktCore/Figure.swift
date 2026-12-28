@@ -30,6 +30,16 @@ public struct Figure {
         return (id, motion)
     }()
 }
+public extension Figure {
+    /// Проміжне положення між початком (0) і кінцем (1) руху. Якщо схеми різної будови, береться ближча.
+    func blend(_ t: Double) -> [Stroke] {
+        let same = start.count == end.count && zip(start, end).allSatisfy { $0.kind == $1.kind && $0.points.count == $1.points.count }
+        guard same else { return t < 0.5 ? start : end }
+        return zip(start, end).map { a, b in
+            Stroke(kind: a.kind, points: zip(a.points, b.points).map { Point(x: $0.x + ($1.x - $0.x) * t, y: $0.y + ($1.y - $0.y) * t) }, radius: a.radius)
+        }
+    }
+}
 public extension Exercise {
     var figure: Figure? { Figure.all.id[id] ?? Figure.all.motion[motion] }
 }

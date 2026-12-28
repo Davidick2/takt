@@ -88,6 +88,17 @@ public func recordBook(_ history: [Session]) -> [UUID: [Record]] {
     return book
 }
 
+/// Рівень за кількістю завершених занять. Вага на нього не впливає, пропуски його не знижують.
+public struct Level: Equatable {
+    public let number, from, to: Int
+    public init(_ workouts: Int) {
+        func start(_ n: Int) -> Int { (n - 1) * (n + 4) / 2 }
+        var n = 1
+        while start(n + 1) <= max(0, workouts) { n += 1 }
+        number = n; from = start(n); to = start(n + 1)
+    }
+}
+
 public struct Change: Identifiable {
     public let block: Block, before: Block?
     public var id: UUID { block.id }

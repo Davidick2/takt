@@ -93,6 +93,19 @@ final class Flow: XCTestCase {
         XCTAssertTrue(field.waitForExistence(timeout: 5)); field.tap(); field.typeText("press banca")
         let bench = text(app, "Жим лежачи зі штангою")
         XCTAssertTrue(bench.waitForExistence(timeout: 5)); bench.tap(); sleep(1); shot("18 Техніка")
+        XCTAssertTrue(text(app, "Найкращий підхід 70 × 8").waitForExistence(timeout: 5))
+    }
+    /// Вибір групи дотиком до фігури звужує список, рівень рахується за чотирма тестовими заняттями.
+    @MainActor func testMusclesAndLevel() {
+        let app = open(["-TaktMusic"])
+        tab(app, "Вправи")
+        let chest = app.buttons["М’язи: Груди"]
+        XCTAssertTrue(chest.waitForExistence(timeout: 5)); chest.tap()
+        XCTAssertTrue(text(app, "Жим лежачи зі штангою").waitForExistence(timeout: 5)); shot("19 Груди")
+        XCTAssertTrue(chest.isSelected)
+        tab(app, "Профіль")
+        XCTAssertTrue(text(app, "Рівень 2").waitForExistence(timeout: 5)); XCTAssertTrue(text(app, "До рівня 3 ще 3 тренування").exists)
+        reach(app, app.buttons["Калькулятор дисків"].firstMatch); app.buttons["Калькулятор дисків"].firstMatch.tap(); sleep(1); shot("23 Диски")
     }
     @MainActor func testEmpty() {
         let app = open(["-TaktEmpty"])

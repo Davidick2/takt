@@ -58,7 +58,12 @@ struct Plates: View {
             Section("На один бік") { answer }.monospacedDigit().card()
             Section {
                 ForEach(stock.keys.sorted(by: >), id: \.self) { k in
-                    Stepper(ua(k) + " кг · \(stock[k] ?? 0) шт.", value: Binding(get: { s.db.stock[fmt(k)] ?? 0 }, set: { s.db.stock[fmt(k)] = $0 }), in: 0...20, step: 2)
+                    Stepper(value: Binding(get: { s.db.stock[fmt(k)] ?? 0 }, set: { s.db.stock[fmt(k)] = $0 }), in: 0...20, step: 2) {
+                        HStack(spacing: 10) {
+                            Circle().fill(Barbell.color(k)).overlay(Circle().stroke(Color.quiet.opacity(0.5), lineWidth: 1)).frame(width: 18, height: 18).accessibilityHidden(true)
+                            Text(ua(k) + " кг · \(stock[k] ?? 0) шт.")
+                        }
+                    }
                 }
                 HStack {
                     TextField("Інший номінал, кг", text: $extra).keyboardType(.decimalPad)
@@ -72,12 +77,8 @@ struct Plates: View {
         if let t = number(target), let b = number(s.db.bar) {
             let ways = plates(b, stock: stock), key = Int((t * 1000).rounded())
             if let side = ways[key] {
-                Text(side.isEmpty ? "Лише гриф" : side.map(ua).joined(separator: " + ")).font(.title2.bold()).foregroundStyle(Color.accentInk).accessibilityIdentifier("plates")
-                HStack(spacing: 3) {
-                    Rectangle().fill(Color.quiet).frame(width: 28, height: 6)
-                    ForEach(side.indices, id: \.self) { i in RoundedRectangle(cornerRadius: 3).fill(Color.accentInk.opacity(0.85)).frame(width: 12, height: 26 + 60 * min(1, side[i] / 25)) }
-                    Rectangle().fill(Color.quiet).frame(height: 6)
-                }.frame(height: 90).accessibilityHidden(true)
+                Barbell(side: side).frame(maxWidth: .infinity).frame(height: 150).padding(.vertical, 6)
+                Text(side.isEmpty ? "Лише гриф" : side.map(ua).joined(separator: " + ")).font(.title.weight(.heavy)).accessibilityIdentifier("plates")
             } else {
                 let near = [ways.keys.filter { $0 < key }.max(), ways.keys.filter { $0 > key }.min()].compactMap { $0 }
                 Text("Точна вага недоступна з цими дисками.")
@@ -160,7 +161,7 @@ struct Nutrition: View {
     var body: some View {
         Form {
             DatePicker("День",selection:$date,displayedComponents:.date)
-            Text(totals(entries.reduce([0.0,0,0,0]){zip($0,$1.total).map(+)})).bold()
+            dayTotal(entries.reduce([0.0,0,0,0]){zip($0,$1.total).map(+)}).card()
             ForEach(entries) { f in
                 DisclosureGroup(f.name+" · "+totals(f.total)) {
                     ForEach(f.parts) { p in Text(p.name+" · "+fmt(p.grams)+" г") }
@@ -183,6 +184,25 @@ struct Nutrition: View {
                 Button("Записати одну порцію") { recipe.date = date; s.db.foods.append(recipe); recipe = Food() }.disabled(recipe.name.isEmpty)
             }
         }.journal().navigationTitle("Харчування")
+    }
+    /// Калорії дня й частки білків, жирів і вуглеводів за їхньою енергією.
+    func dayTotal(_ t: [Double]) -> some View {
+        let energy = [t[1] * 4, t[2] * 9, t[3] * 4], sum = max(1, energy.reduce(0, +)), colors = [Hue.blue, Hue.coral, Hue.lime]
+        return VStack(spacing: 14) {
+            Arc(parts: (0..<3).map { Arc.Part(share: energy[$0] / sum, color: colors[$0].fill) })
+                .frame(maxWidth: 260).frame(height: 130)
+                .overlay(alignment: .bottom) { VStack(spacing: 0) { Text(grouped(t[0])).digits(36).lineLimit(1).minimumScaleFactor(0.5); Text("ккал").font(.subheadline).foregroundStyle(Color.quiet) }.padding(.horizontal, 34).dynamicTypeSize(...DynamicTypeSize.xxxLarge) }
+            HStack(spacing: 8) {
+                ForEach(0..<3, id: \.self) { i in
+                    VStack(spacing: 2) {
+                        Text(ua((t[i + 1] * 10).rounded() / 10) + " г").font(.title3.weight(.heavy)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
+                        HStack(spacing: 5) { Circle().fill(colors[i].fill).frame(width: 9, height: 9); Text(labels[i + 1]).font(.subheadline).foregroundStyle(Color.quiet).lineLimit(1).minimumScaleFactor(0.7) }
+                    }.frame(maxWidth: .infinity)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity).padding(.vertical, 8)
+        .accessibilityElement(children: .ignore).accessibilityLabel(totals(t))
     }
     func numeric(_ t: String,_ v: Binding<Double>) -> some View {
         DecimalInput(title:t,value:v)

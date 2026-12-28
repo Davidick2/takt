@@ -33,7 +33,7 @@ jobs:
       matrix:
         include:
           - { part: workout, phone: regular, only: "TaktTests TaktUI/Flow/testWorkout TaktUI/Flow/testLightAndLargeText" }
-          - { part: tabs, phone: regular, only: "TaktUI/Flow/testCalendar TaktUI/Flow/testProgress TaktUI/Flow/testTechnique TaktUI/Flow/testTabs TaktUI/Flow/testEmpty" }
+          - { part: tabs, phone: regular, only: "TaktUI/Flow/testCalendar TaktUI/Flow/testProgress TaktUI/Flow/testTechnique TaktUI/Flow/testTabs TaktUI/Flow/testEmpty TaktUI/Flow/testMusclesAndLevel" }
           - { part: small, phone: small, only: "" }
     steps:
       - uses: actions/checkout@v4
