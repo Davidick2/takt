@@ -2,7 +2,7 @@ import WidgetKit
 import ActivityKit
 import SwiftUI
 
-private let brand = Color(red: 0.30, green: 0.69, blue: 1)
+private let brand = Color(red: 1, green: 0.50, blue: 0.30)
 struct Remaining: View {
     let v: TaktLive.ContentState
     var body: some View {
@@ -33,16 +33,16 @@ struct Line: View {
                         Text(c.state.detail).font(.subheadline.weight(.semibold)).monospacedDigit()
                     }
                     Spacer(minLength: 0)
-                    Remaining(v: c.state).font(.system(size: 40, weight: .bold)).minimumScaleFactor(0.6).foregroundStyle(brand).frame(maxWidth: 150, alignment: .trailing)
+                    Remaining(v: c.state).font(.system(size: 50, weight: .heavy).width(.compressed)).minimumScaleFactor(0.6).foregroundStyle(brand).frame(maxWidth: 150, alignment: .trailing)
                 }
                 Line(v: c.state)
             }
             .padding()
-            .activityBackgroundTint(Color(red: 42 / 255, green: 47 / 255, blue: 53 / 255)).foregroundStyle(.white)
+            .activityBackgroundTint(Color(red: 14 / 255, green: 16 / 255, blue: 21 / 255)).foregroundStyle(.white)
         } dynamicIsland: { c in
             DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) { Text(c.state.name).font(.headline).lineLimit(2) }
-                DynamicIslandExpandedRegion(.trailing) { Remaining(v: c.state).font(.system(size: 28, weight: .bold)).minimumScaleFactor(0.6).foregroundStyle(brand).frame(maxWidth: 110, alignment: .trailing) }
+                DynamicIslandExpandedRegion(.trailing) { Remaining(v: c.state).font(.system(size: 34, weight: .heavy).width(.compressed)).minimumScaleFactor(0.6).foregroundStyle(brand).frame(maxWidth: 110, alignment: .trailing) }
                 DynamicIslandExpandedRegion(.bottom) { VStack(alignment: .leading, spacing: 8) { Text(c.state.detail).font(.subheadline.weight(.semibold)).monospacedDigit(); Line(v: c.state) }.frame(maxWidth: .infinity, alignment: .leading) }
             } compactLeading: { Image(systemName: "dumbbell.fill").foregroundStyle(brand) }
               compactTrailing: { Remaining(v: c.state).foregroundStyle(brand).frame(maxWidth: 52) }

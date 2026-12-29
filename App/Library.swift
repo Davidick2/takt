@@ -64,13 +64,16 @@ struct Library: View {
         let sections = groups
         ScrollViewReader { proxy in
             List {
-                if similar == nil { filters.plainRow().listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16)) }
+                if similar == nil {
+                    if search.isEmpty { bodies.plainRow().listRowInsets(EdgeInsets()) }
+                    filters.plainRow().listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
+                }
                 if sections.isEmpty {
                     Text(similar == nil ? "Збігів немає. Змініть пошук або створіть власну вправу." : "Немає замін для обладнання вашого залу. Перевірте інвентар у профілі.").foregroundStyle(Color.quiet).plainRow()
                 }
                 ForEach(sections) { g in
-                    Section { ForEach(g.items) { e in cell(e) } } header: { Text(g.id).font(.subheadline.bold()).foregroundStyle(Color.quiet).id("section-" + g.id) }
-                        .listRowBackground(Color.base).listRowSeparatorTint(Color.line).listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 26))
+                    Section { ForEach(g.items) { e in cell(e) } } header: { Text(g.id).poster(20).foregroundStyle(Color.words).id("section-" + g.id) }
+                        .listRowBackground(Color.base).listRowSeparator(.hidden).listRowInsets(EdgeInsets(top: 5, leading: 16, bottom: 5, trailing: 26))
                 }
             }
             .listStyle(.plain)
@@ -91,6 +94,34 @@ struct Library: View {
         .sheet(isPresented: $custom) { Custom(name: search, motion: similar?.motion ?? "") { e in if choose != nil && similar == nil { picked.append(e) } } }
     }
     static let order = ["Груди", "Спина", "Плечі", "Біцепс", "Трицепс", "Прес", "Квадрицепси", "Сідниці", "Задня поверхня стегна", "Литки", "Задні дельти", "Трапеції", "Передпліччя", "Косі м’язи", "Привідні м’язи", "Кардіо"]
+    /// Стрічка частин тіла над списком.
+    var bodies: some View {
+        let known = Set(s.catalog.map(\.muscle))
+        return ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 10) {
+                ForEach(Self.order.filter(known.contains), id: \.self) { m in
+                    let on = muscle == m
+                    Button { muscle = on ? "" : m } label: {
+                        VStack(spacing: 5) {
+                            crop(m, 72).clipShape(Circle()).overlay(Circle().strokeBorder(on ? Color.brand : .clear, lineWidth: 3))
+                            Text(m).font(.caption.weight(on ? .bold : .medium)).foregroundStyle(on ? Color.accentInk : Color.quiet).lineLimit(1).minimumScaleFactor(0.7).frame(width: 76)
+                        }.contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain).accessibilityLabel("Фільтр: " + m).accessibilityAddTraits(on ? .isSelected : [])
+                }
+            }.padding(.horizontal, 16).padding(.vertical, 6)
+        }.dynamicTypeSize(...DynamicTypeSize.xxLarge)
+    }
+    /// Частина фігури, на якій видно потрібну групу.
+    func crop(_ m: String, _ side: CGFloat) -> some View {
+        ZStack {
+            Color.stage
+            if m == "Кардіо" { Image(systemName: "heart.fill").font(.largeTitle).foregroundStyle(Color.strain) }
+            else { Anatomy(groups: [m: 1], back: Anatomy.rear.contains(m)).frame(width: side * 1.5, height: side * 3).offset(y: (0.5 - Anatomy.center(m)) * side * 3) }
+        }
+        // Обрізана частина фігури невидима, але без цього ловила дотики сусідніх кнопок.
+        .allowsHitTesting(false).frame(width: side, height: side)
+    }
     /// Вибір групи м’язів дотиком до фігури. Повторний дотик знімає вибір.
     var parts: some View {
         let known = Set(s.catalog.map(\.muscle)), list = Self.order.filter(known.contains) + known.subtracting(Self.order).sorted()
@@ -110,15 +141,8 @@ struct Library: View {
         let on = muscle == m
         return Button { muscle = on ? "" : m; choosing = false } label: {
             VStack(spacing: 6) {
-                ZStack {
-                    Color.stage
-                    if m == "Кардіо" { Image(systemName: "heart.fill").font(.largeTitle).foregroundStyle(Color.strain) }
-                    else { Anatomy(groups: [m: 1], back: Anatomy.rear.contains(m)).frame(width: 150, height: 300).offset(y: (0.5 - Anatomy.center(m)) * 300) }
-                }
-                // Обрізана частина фігури невидима, але без цього ловила дотики сусідніх кнопок.
-                .allowsHitTesting(false)
-                .frame(width: 100, height: 100).clipShape(RoundedRectangle(cornerRadius: 16))
-                .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(on ? Color.brand : Color.line, lineWidth: on ? 3 : 1))
+                crop(m, 100).clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(on ? Color.brand : .clear, lineWidth: 3))
                 Text(m).font(.subheadline.weight(on ? .bold : .regular)).multilineTextAlignment(.center).lineLimit(2, reservesSpace: true).minimumScaleFactor(0.8)
             }.contentShape(Rectangle())
         }
@@ -133,14 +157,14 @@ struct Library: View {
             Menu {
                 Picker("Порядок", selection: $sort) { Text("За абеткою").tag(0); Text("Найчастіші").tag(1); Text("Останні виконані").tag(2) }
             } label: {
-                Image(systemName: "arrow.up.arrow.down").font(.subheadline.weight(.semibold)).foregroundStyle(sort > 0 ? Color.softInk : Color.words)
-                    .frame(width: 48, height: 44).background(sort > 0 ? Color.soft : Color.raised, in: RoundedRectangle(cornerRadius: 10))
+                Image(systemName: "arrow.up.arrow.down").font(.subheadline.weight(.semibold)).foregroundStyle(sort > 0 ? Color.ink : Color.words)
+                    .frame(width: 48, height: 44).background(sort > 0 ? Color.brand : Color.raised, in: Capsule())
             }.accessibilityLabel("Порядок вправ")
         }
     }
     func wide(_ text: String, _ on: Bool) -> some View {
         Text(text).font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.75).padding(.horizontal, 8).frame(maxWidth: .infinity, minHeight: 44)
-            .foregroundStyle(on ? Color.softInk : Color.words).background(on ? Color.soft : Color.raised, in: RoundedRectangle(cornerRadius: 10)).contentShape(Rectangle())
+            .foregroundStyle(on ? Color.ink : Color.words).background(on ? Color.brand : Color.raised, in: Capsule()).contentShape(Rectangle())
     }
     /// Рідші фільтри в меню вгорі.
     var options: some View {
@@ -181,18 +205,16 @@ struct Library: View {
     func row(_ e: Exercise) -> some View {
         let last = s.db.past(e).first?.best
         return HStack(spacing: 14) {
-            Portrait(e: e, size: 60)
-            VStack(alignment: .leading, spacing: 3) {
+            Portrait(e: e, size: 84)
+            VStack(alignment: .leading, spacing: 5) {
                 Text(e.name).font(.headline).foregroundStyle(Color.words).fixedSize(horizontal: false, vertical: true)
-                HStack(alignment: .firstTextBaseline) {
-                    Text(e.muscle).lineLimit(1).minimumScaleFactor(0.8)
-                    Spacer(minLength: 8)
-                    if let last { Text(best(last, e.mode)).monospacedDigit().lineLimit(1).accessibilityLabel("Востаннє " + best(last, e.mode)) }
-                }.font(.subheadline).foregroundStyle(Color.quiet)
+                HStack(spacing: 6) { Circle().fill(Color.strain).frame(width: 8, height: 8); Text(e.muscle + " · " + e.gear.lowercased()).lineLimit(1).minimumScaleFactor(0.8) }.font(.subheadline).foregroundStyle(Color.quiet)
+                if let last { Text(best(last, e.mode)).font(.subheadline.weight(.bold)).foregroundStyle(Color.words).monospacedDigit().lineLimit(1).accessibilityLabel("Востаннє " + best(last, e.mode)) }
             }.multilineTextAlignment(.leading)
+            Spacer(minLength: 0)
             if s.db.stars.contains(e.id) { Image(systemName: "star.fill").font(.footnote).foregroundStyle(Color.record).accessibilityLabel("В обраних") }
             if let i = picked.firstIndex(where: { $0.id == e.id }) {
-                Text("\(i + 1)").font(.headline).monospacedDigit().foregroundStyle(.white).frame(width: 30, height: 30).background(Color.action, in: Circle())
+                Text("\(i + 1)").font(.headline).monospacedDigit().foregroundStyle(Color.ink).frame(width: 32, height: 32).background(Color.action, in: Circle())
             }
         }.contentShape(Rectangle())
     }
@@ -287,21 +309,27 @@ struct ExercisePage: View {
     @ViewBuilder var technique: some View {
         let g = e.guide
         Demo(e: e).plainRow()
-        VStack(alignment: .leading, spacing: 4) {
-            Text(e.name).font(.title2.bold()).fixedSize(horizontal: false, vertical: true)
+        VStack(alignment: .leading, spacing: 6) {
+            Text(e.name).poster(30).fixedSize(horizontal: false, vertical: true)
             Text([e.en, e.gear, e.mode.label].filter { !$0.isEmpty }.joined(separator: " · ")).font(.subheadline).foregroundStyle(Color.quiet)
-            if let top = s.db.past(e).compactMap(\.best).max(by: { (number($0.kg) ?? 0, Int($0.reps) ?? 0) < (number($1.kg) ?? 0, Int($1.reps) ?? 0) }) {
-                Label { Text("Найкращий підхід " + best(top, e.mode)).monospacedDigit() } icon: { Image(systemName: "trophy.fill").foregroundStyle(Color.record) }
-                    .font(.subheadline.weight(.semibold)).padding(.top, 4)
-            }
         }.plainRow()
+        if let top = s.db.past(e).compactMap(\.best).max(by: { (number($0.kg) ?? 0, Int($0.reps) ?? 0) < (number($1.kg) ?? 0, Int($1.reps) ?? 0) }) {
+            HStack(spacing: 12) {
+                Image(systemName: "trophy.fill").font(.title2)
+                VStack(alignment: .leading, spacing: 0) { Text("Найкращий підхід").font(.subheadline.weight(.semibold)); Text(best(top, e.mode)).digits(34).lineLimit(1).minimumScaleFactor(0.6) }
+                Spacer(minLength: 0)
+            }
+            .foregroundStyle(Color.ink).padding(.horizontal, 18).padding(.vertical, 12)
+            .background(LinearGradient(colors: [Color(red: 1, green: 0.85, blue: 0.42), Color(red: 1, green: 0.72, blue: 0.16)], startPoint: .top, endPoint: .bottom), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+            .accessibilityElement(children: .ignore).accessibilityLabel("Найкращий підхід " + best(top, e.mode)).plainRow()
+        }
         if !g.steps.isEmpty {
             heading("Інструкції")
-            ForEach(g.steps.indices, id: \.self) { i in line("\(i + 1).", g.steps[i]) }
+            ForEach(g.steps.indices, id: \.self) { i in line("\(i + 1)", g.steps[i], Color.brand) }
         }
         if !g.mistakes.isEmpty {
             heading("Типові помилки")
-            ForEach(g.mistakes, id: \.self) { line("•", $0) }
+            ForEach(g.mistakes, id: \.self) { line("!", $0, Color(red: 1, green: 0.78, blue: 0.24)) }
         }
         heading("М’язи")
         BodyMap(work: e.work).plainRow()
@@ -322,9 +350,12 @@ struct ExercisePage: View {
                 }
         }
     }
-    func heading(_ text: String) -> some View { Text(text).font(.headline).padding(.top, 14).accessibilityAddTraits(.isHeader).plainRow() }
-    func line(_ mark: String, _ text: String) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) { Text(mark).monospacedDigit().frame(minWidth: 22, alignment: .leading); Text(text) }.accessibilityElement(children: .combine).plainRow()
+    func heading(_ text: String) -> some View { Text(text).poster(24).padding(.top, 14).accessibilityAddTraits(.isHeader).plainRow() }
+    func line(_ mark: String, _ text: String, _ color: Color) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            Text(mark).font(.subheadline.weight(.heavy)).foregroundStyle(Color.ink).frame(width: 28, height: 28).background(color, in: Circle()).dynamicTypeSize(...DynamicTypeSize.xLarge)
+            Text(text).padding(.top, 3).fixedSize(horizontal: false, vertical: true)
+        }.accessibilityElement(children: .combine).plainRow()
     }
     func role(_ name: String, _ list: String, _ color: UInt32) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
@@ -378,7 +409,7 @@ struct ExercisePage: View {
         ForEach(list) { x in
             NavigationLink { ExercisePage(e: x) } label: {
                 HStack(spacing: 14) {
-                    Portrait(e: x, size: 60)
+                    Portrait(e: x, size: 76)
                     VStack(alignment: .leading, spacing: 3) { Text(x.name).font(.headline); Text(x.gear + (x.motion == e.motion ? " · той самий рух" : "")).font(.subheadline).foregroundStyle(Color.quiet) }
                 }
             }.listRowBackground(Color.base).listRowSeparatorTint(Color.line)
@@ -407,7 +438,7 @@ struct BodyMap: View {
                 ForEach([false, true], id: \.self) { back in
                     (work.isEmpty ? Anatomy(groups: groups, back: back) : Anatomy(work: work, back: back)).frame(maxWidth: .infinity).frame(height: 280)
                 }
-            }.padding(.vertical, 12).background(Color.stage, in: RoundedRectangle(cornerRadius: 16))
+            }.padding(.vertical, 12).background(Color.stage, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
             HStack { Text("Спереду").frame(maxWidth: .infinity); Text("Ззаду").frame(maxWidth: .infinity) }.font(.subheadline).foregroundStyle(Color.quiet)
             if work.isEmpty {
                 HStack(spacing: 8) {

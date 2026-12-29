@@ -184,4 +184,4 @@ struct WatchWorkout: View {
         catch { r.error = error.localizedDescription }
     }
 }
-private extension Color { static let brand = Color(red: 79 / 255, green: 168 / 255, blue: 1) }
+private extension Color { static let brand = Color(red: 1, green: 127 / 255, blue: 77 / 255) }

@@ -27,9 +27,9 @@ struct Root: View {
     @EnvironmentObject var s: Store
     var body: some View {
         TabView(selection: $s.tab) {
-            page(Today()).tabItem { Label("Сьогодні", systemImage: "plus") }.tag(0)
-            page(Library()).tabItem { Label("Вправи", systemImage: "dumbbell.fill") }.tag(1)
-            page(History()).tabItem { Label("Історія", systemImage: "clock.fill") }.tag(2)
+            page(Today()).tabItem { Label("Сьогодні", systemImage: "flame.fill") }.tag(0)
+            page(Library()).tabItem { Label("Вправи", systemImage: "figure.strengthtraining.traditional") }.tag(1)
+            page(History()).tabItem { Label("Історія", systemImage: "chart.bar.fill") }.tag(2)
             page(Music()).tabItem { Label("Музика", systemImage: "music.note") }.tag(3)
             page(Profile()).tabItem { Label("Профіль", systemImage: "person.fill") }.tag(4)
         }
@@ -52,24 +52,24 @@ struct Resume: View {
     var body: some View {
         Button(action: open) {
             HStack(spacing: 12) {
-                if let e = a.current?.ex { Pose(e: e).frame(width: 50, height: 50).accessibilityHidden(true) } else { Mark(progress: progress) }
+                if let e = a.current?.ex { Pose(e: e).frame(width: 50, height: 50).accessibilityHidden(true) } else { Mark(progress: progress, color: .white, track: .white.opacity(0.35)) }
                 VStack(alignment: .leading, spacing: 1) {
                     Text(a.current?.ex.name ?? a.plan.title).font(.subheadline.bold()).lineLimit(1)
-                    Text(nextLabel(a)).font(.subheadline).foregroundStyle(Color.quiet).lineLimit(1)
+                    Text(nextLabel(a)).font(.subheadline).lineLimit(1)
                 }
                 Spacer(minLength: 4)
                 TimelineView(.periodic(from: .now, by: 1)) { t in
                     HStack(spacing: 6) {
                         if a.left(t.date) > 0 { Image(systemName: "timer").font(.subheadline.bold()).accessibilityHidden(true) }
-                        Text(clock(a.left(t.date) > 0 ? a.left(t.date) : a.elapsed(t.date))).digits(20)
-                    }.foregroundStyle(Color.accentInk)
+                        Text(clock(a.left(t.date) > 0 ? a.left(t.date) : a.elapsed(t.date))).digits(26)
+                    }
                 }
             }
-            .foregroundStyle(Color.words)
-            .padding(.horizontal, 16).frame(minHeight: 60)
-            .background(Color.panel)
-            .overlay(alignment: .top) { Rectangle().fill(Color.line).frame(height: 1) }
-            .overlay(alignment: .bottomLeading) { Track(value: progress, style: Color.brand, height: 3) }
+            .foregroundStyle(Color.white)
+            .padding(.horizontal, 14).frame(minHeight: 64)
+            .overlay(alignment: .bottomLeading) { Track(value: progress, style: Color.white, height: 4, back: .white.opacity(0.25)).padding(.horizontal, 16).padding(.bottom, 5) }
+            .background(Hue.of(a.original).fill, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .padding(.horizontal, 10).padding(.vertical, 6).background(Color.base)
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Повернутися до тренування. " + (a.current?.ex.name ?? ""))

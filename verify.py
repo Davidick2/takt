@@ -86,6 +86,9 @@ class Verification(unittest.TestCase):
   def lum(s):
    x=[int(s[i:i+2],16)/255 for i in [0,2,4]]
    return sum(c*(v/12.92 if v<=.04045 else ((v+.055)/1.055)**2.4) for c,v in zip([.2126,.7152,.0722],x))
-  for a,b in [('FFFFFF','2A2F35'),('A3A9B0','30363D'),('A3A9B0','1E2227'),('4DB1FF','30363D'),('7CC7FF','2B4A63'),('FFFFFF','0F76D4'),('FFC83D','2A2F35'),('FFFFFF','1F4A33'),('1B1F24','F6F7F9'),('565D66','E6E9EE'),('0B5FAE','F6F7F9'),('0B5FAE','DCEBF8'),('8A5600','FFFFFF'),('1B1F24','CFF0DA')]:
+  hues=['7A35B8','2B55DF','0A6C8C','B3236B','7A5A12','0B7355','4A45C0']
+  theme=read("App/Theme.swift")
+  for h in hues: self.assertIn("0x"+h,theme)
+  for a,b in [('FFFFFF',h) for h in hues]+[('14161C','FF7F4D'),('14161C','35D483'),('14161C','FFC83D'),('FFFFFF','1A1D25'),('A9AFBC','1A1D25'),('A9AFBC','2A2E39'),('FF9D75','1A1D25'),('FF9D75','2A2E39'),('FFC83D','1A1D25'),('FFFFFF','143F2D'),('171A21','F2F3F7'),('565C68','E8EAF0'),('A8380B','F2F3F7'),('A8380B','E8EAF0'),('8A5600','FFFFFF'),('171A21','CDF3DC')]:
    self.assertGreater((max(lum(a),lum(b))+.05)/(min(lum(a),lum(b))+.05),4.5,a+" "+b)
 if __name__=="__main__":unittest.main(verbosity=2)

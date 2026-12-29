@@ -1,6 +1,6 @@
 // Обладнання з простих тіл: коробки зі скругленням, циліндри, диски.
 import{add,sub,mul,dot,cross,len,norm,lerp,frame,mv,axis,I}from'./rig.js';
-export const C={pad:[.022,.024,.034,.35],steel:[.40,.42,.45,.8],frame:[.50,.52,.56,.35],dark:[.045,.048,.055,.4],plate:[.02,.021,.024,.45],rubber:[.03,.03,.034,.2],mat:[.12,.22,.5,.1],cable:[.05,.05,.055,.5],band:[.75,.09,.06,.3],belt:[.06,.06,.065,.15],hot:[.8,.12,.05,.4]};
+export const C={pad:[.022,.024,.034,.35],steel:[.17,.18,.20,.85],frame:[.50,.52,.56,.35],dark:[.045,.048,.055,.4],plate:[.02,.021,.024,.45],rubber:[.03,.03,.034,.2],mat:[.12,.22,.5,.1],cable:[.05,.05,.055,.5],band:[.75,.09,.06,.3],belt:[.06,.06,.065,.15],hot:[.8,.12,.05,.4]};
 export class Gear{
   constructor(){this.v=[];this.i=[];this.fit=[]}
   put(p,n,c){this.v.push(...p,...n,-1,0,...c);return this.v.length/12-1}
@@ -28,6 +28,10 @@ export class Gear{
   bell(c,x=[1,0,0],s=1){x=norm(x);const p=k=>add(c,mul(x,k*s));this.cyl(p(-.07),p(.07),.0155,C.steel);for(const q of[-1,1]){this.cyl(p(q*.066),p(q*.076),.03,C.steel);this.disc(p(q*.105),x,.072*s,.055*s);this.disc(p(q*.15),x,.056*s,.032*s)}return this}
   kettle(c,x=[1,0,0],d=[0,-1,0]){d=norm(d);x=norm(x);const h=k=>add(c,add(mul(x,k[0]),mul(d,k[1])));this.tube([[-.06,.1],[-.062,.04],[-.045,0],[.045,0],[.062,.04],[.06,.1]].map(h),.015,C.dark);const o=add(c,mul(d,.16)),R=6;
     for(let i=0;i<R*2;i++){const a=-1.5+i/(R*2)*2.75,b=-1.5+(i+1)/(R*2)*2.75,q=.098;this.cyl(add(o,mul(d,-Math.sin(a)*q)),add(o,mul(d,-Math.sin(b)*q)),Math.max(.002,Math.cos(a)*q),C.dark,Math.max(.002,Math.cos(b)*q),28,false)}return this}
+  // V-подібна рукоять: дві похилі ручки сходяться під карабіном. a, b — точки хвату, k — ролик.
+  vee(a,b,k){const o=lerp(a,b,.5),w=len(sub(a,b))/2,top=add(o,[0,w*.62,0]);
+    for(const q of[a,b]){const d=norm(sub(q,top)),e=add(q,mul(d,.075));this.cyl(top,e,.0125,C.steel);this.cyl(sub(q,mul(d,.05)),add(q,mul(d,.055)),.0185,C.rubber);this.cyl(add(q,mul(d,.055)),e,.026,C.dark)}
+    this.cyl(sub(top,[0,.012,0]),add(top,[0,.03,0]),.021,C.steel);this.cyl(add(top,[0,.03,0]),add(top,[0,.075,0]),.009,C.dark);this.cable(k,add(top,[0,.07,0]));return this}
   cable(...p){for(let i=0;i<p.length-1;i++)this.cyl(p[i],p[i+1],.005,C.cable,.005,8);return this}
   // Башта блока: стійка з вагами, ролик на висоті y. dir — куди дивиться.
   tower(b,y,dir=[0,0,1],h=2.1){const d=norm(dir),s=cross([0,1,0],d),o=(k,u,f)=>add(add(add(b,mul(s,k)),[0,u,0]),mul(d,f));

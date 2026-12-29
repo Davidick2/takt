@@ -15,12 +15,12 @@ struct Profile: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 person
-                if !s.db.conflicts.isEmpty { NavigationLink { Conflicts() } label: { go("Звірити зміни з годинника", "exclamationmark.arrow.triangle.2.circlepath").outline() }.buttonStyle(.plain) }
+                if !s.db.conflicts.isEmpty { NavigationLink { Conflicts() } label: { go("Звірити зміни з годинника", "exclamationmark.arrow.triangle.2.circlepath").slab() }.buttonStyle(.plain) }
                 Dashboard()
                 NavigationLink { Muscles() } label: { muscles }.buttonStyle(.plain)
                 regularity
                 VStack(alignment: .leading, spacing: 0) {
-                    Text("Зал та інструменти").font(.headline).padding(.bottom, 6).accessibilityAddTraits(.isHeader)
+                    Text("Зал та інструменти").poster(22).padding(.bottom, 6).accessibilityAddTraits(.isHeader)
                     NavigationLink { Plates() } label: { go("Калькулятор дисків", "circle.circle") }
                     Divider().overlay(Color.line)
                     NavigationLink { Gym() } label: { go("Обладнання Basic-Fit", "dumbbell") }
@@ -30,7 +30,7 @@ struct Profile: View {
                         Divider().overlay(Color.line)
                         NavigationLink { Nutrition() } label: { go("Харчування", "fork.knife") }
                     }
-                }.buttonStyle(.plain)
+                }.buttonStyle(.plain).slab()
             }.padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 28)
         }
         .background(Color.base.ignoresSafeArea()).foregroundStyle(Color.words)
@@ -44,49 +44,55 @@ struct Profile: View {
     }
     func go(_ name: String, _ icon: String) -> some View {
         HStack(spacing: 14) {
-            Image(systemName: icon).foregroundStyle(Color.accentInk).frame(width: 26)
+            Image(systemName: icon).foregroundStyle(Color.words).frame(width: 40, height: 40).background(Color.raised, in: Circle())
             Text(name).multilineTextAlignment(.leading)
             Spacer(minLength: 0)
             Image(systemName: "chevron.right").font(.subheadline.weight(.semibold)).foregroundStyle(Color.accentInk)
-        }.frame(minHeight: 48).contentShape(Rectangle())
+        }.frame(minHeight: 56).contentShape(Rectangle())
     }
     /// Відзнака рівня замість фото, ім’я та шлях до наступного рівня.
     var person: some View {
-        let n = s.db.history.count, l = Level(n)
-        return VStack(alignment: .leading, spacing: 12) {
-            Flow(spacing: 16) {
-                Badge(tier: Tier(level: l.number)).frame(width: 92, height: 78)
-                VStack(alignment: .leading, spacing: 2) {
+        let n = s.db.history.count, l = Level(n), tier = Tier(level: l.number), (a, b) = Badge.tones(tier)
+        return VStack(alignment: .leading, spacing: 14) {
+            Flow(spacing: 14) {
+                Badge(tier: tier).frame(width: 136, height: 112).padding(.leading, -8)
+                VStack(alignment: .leading, spacing: 0) {
                     TextField("Ім’я", text: $s.db.name, prompt: Text("Ім’я").foregroundStyle(Color.quiet)).font(.title3.bold()).frame(minHeight: 34)
+                    Text("Рівень \(l.number)").poster(38).lineLimit(1).minimumScaleFactor(0.6)
                     Text("Тренувань: \(n)").foregroundStyle(Color.quiet).monospacedDigit()
                 }
             }
-            HStack { Text("Рівень \(l.number)").font(.subheadline.bold()); Spacer(minLength: 8); Text("До рівня \(l.number + 1) ще " + plural(l.to - n, "тренування", "тренування", "тренувань")).font(.subheadline).foregroundStyle(Color.quiet) }.monospacedDigit()
-            Track(value: Double(n - l.from) / Double(l.to - l.from), style: Color.brand)
+            Track(value: Double(n - l.from) / Double(l.to - l.from), style: LinearGradient(colors: [a.color, b.color], startPoint: .leading, endPoint: .trailing), height: 14)
+            Text("До рівня \(l.number + 1) ще " + plural(l.to - n, "тренування", "тренування", "тренувань")).font(.subheadline.weight(.medium)).foregroundStyle(Color.quiet).monospacedDigit()
+        }
+        .padding(18).frame(maxWidth: .infinity, alignment: .leading)
+        .background {
+            RoundedRectangle(cornerRadius: 28, style: .continuous).fill(Color.panel)
+                .overlay(RadialGradient(colors: [a.color.opacity(0.42), a.color.opacity(0)], center: .init(x: 0.2, y: 0.3), startRadius: 0, endRadius: 210).clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous)))
         }
     }
     var muscles: some View {
         let tiers = s.db.muscleSets.mapValues { Tier(sets: $0) }, best = tiers.values.max() ?? Tier.none
         return HStack(spacing: 14) {
-            HStack(spacing: 2) { Anatomy(tiers: tiers).frame(width: 60, height: 120); Anatomy(tiers: tiers, back: true).frame(width: 60, height: 120) }
+            HStack(spacing: 2) { Anatomy(tiers: tiers).frame(width: 78, height: 156); Anatomy(tiers: tiers, back: true).frame(width: 78, height: 156) }
             VStack(alignment: .leading, spacing: 4) {
-                Text("Мої м’язи").font(.headline)
+                Text("Мої м’язи").poster(24)
                 Text(best == Tier.none ? "Кожна група отримає ступінь після першого підходу." : "Найвищий ступінь: " + best.title.lowercased()).font(.subheadline).foregroundStyle(Color.quiet)
             }.multilineTextAlignment(.leading)
             Spacer(minLength: 0)
             Image(systemName: "chevron.right").font(.subheadline.weight(.semibold)).foregroundStyle(Color.accentInk)
-        }.outline().accessibilityElement(children: .combine)
+        }.slab().accessibilityElement(children: .combine)
     }
     var regularity: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Регулярність").font(.headline).accessibilityAddTraits(.isHeader)
+            Text("Регулярність").poster(24).accessibilityAddTraits(.isHeader)
             Stepper(s.db.goal == 0 ? "Ціль на тиждень не задана" : "Ціль на тиждень " + plural(s.db.goal, "день", "дні", "днів"), value: $s.db.goal, in: 0...7)
             if s.db.goal > 0 { Label(streak > 0 ? "Серія " + plural(streak, "тиждень", "тижні", "тижнів") : "Серія почнеться після першого виконаного тижня", systemImage: "flame.fill").monospacedDigit() }
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 6) { ForEach(Array(zip(Self.medals, Self.ranks)), id: \.0) { m, tier in medal(m, tier) } }
             }
             Text("Рівень і відзнаки ростуть лише від кількості тренувань. Вага на них не впливає, дні відпочинку нічого не скасовують.").font(.footnote).foregroundStyle(Color.quiet)
-        }.outline()
+        }.slab()
     }
     func medal(_ m: Int, _ tier: Tier) -> some View {
         let on = m <= s.db.history.count, text = on ? "отримано" : "ще \(m - s.db.history.count)"
@@ -284,9 +290,9 @@ struct Dashboard: View {
         let free = (Self.training + Set(s.db.readings.map(\.name) + Measures.usual).sorted()).filter { !s.db.cards.contains($0) }
         VStack(alignment: .leading, spacing: 14) {
             HStack {
-                Text("Мої графіки").font(.headline).accessibilityAddTraits(.isHeader)
+                Text("Мої графіки").poster(26).accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 8)
-                if !free.isEmpty { Menu { ForEach(free, id: \.self) { k in Button(k) { s.db.cards.append(k) } } } label: { Label("Віджет", systemImage: "plus").chip() }.accessibilityLabel("Додати графік") }
+                if !free.isEmpty { Menu { ForEach(free, id: \.self) { k in Button(k) { s.db.cards.append(k) } } } label: { Label("Графік", systemImage: "plus").chip() }.accessibilityLabel("Додати графік") }
             }
             if s.db.cards.isEmpty { Text("Додайте вагу тіла, виміри або обсяг за тиждень.").font(.subheadline).foregroundStyle(Color.quiet) }
             ForEach(s.db.cards, id: \.self) { k in card(k) }
@@ -307,8 +313,8 @@ struct Dashboard: View {
         return VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .top, spacing: 8) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(k).font(.headline)
-                    Text(last.map { "Останнє значення " + $0 } ?? "Даних ще немає").font(.subheadline).foregroundStyle(Color.quiet).monospacedDigit()
+                    Text(k).font(.subheadline.weight(.semibold)).foregroundStyle(Color.quiet)
+                    if let last { Text(last).digits(42).lineLimit(1).accessibilityLabel("Останнє значення " + last) } else { Text("Даних ще немає").font(.headline) }
                 }
                 Spacer(minLength: 0)
                 if !Self.training.contains(k) { Button { value = ""; adding = k } label: { Image(systemName: "plus") }.buttonStyle(ChipButton()).accessibilityLabel("Записати: " + k) }
@@ -320,16 +326,22 @@ struct Dashboard: View {
                 } label: { Image(systemName: "ellipsis").chip() }.accessibilityLabel("Дії з графіком " + k)
             }
             if !list.isEmpty { plot(k, list).frame(height: large.contains(k) ? 300 : 160) }
-        }.outline()
+        }.slab()
     }
     func plot(_ k: String, _ list: [(date: Date, value: Double)]) -> some View {
-        Chart(list, id: \.date) { p in
-            if list.count > 1 { LineMark(x: .value("Дата", p.date), y: .value(k, p.value)).lineStyle(StrokeStyle(lineWidth: 2)) }
-            PointMark(x: .value("Дата", p.date), y: .value(k, p.value)).symbol { Circle().strokeBorder(Color.plot, lineWidth: 2.5).background(Circle().fill(Color.base)).frame(width: 9, height: 9) }
+        let top = list.map(\.value).max() ?? 1, least = list.map(\.value).min() ?? 0
+        let floor = Self.training.contains(k) ? 0 : max(0, least - max(0.5, (top - least) * 0.3))
+        return Chart(list, id: \.date) { p in
+            if list.count > 1 {
+                AreaMark(x: .value("Дата", p.date), yStart: .value("Низ", floor), yEnd: .value(k, p.value)).interpolationMethod(.monotone)
+                    .foregroundStyle(LinearGradient(colors: [Color.plot.opacity(0.45), Color.plot.opacity(0.02)], startPoint: .top, endPoint: .bottom))
+                LineMark(x: .value("Дата", p.date), y: .value(k, p.value)).interpolationMethod(.monotone).lineStyle(StrokeStyle(lineWidth: 3.5, lineCap: .round)).foregroundStyle(Color.plot)
+            }
+            if list.count == 1 || p.date == list.last?.date { PointMark(x: .value("Дата", p.date), y: .value(k, p.value)).symbolSize(110).foregroundStyle(Color.brand) }
         }
-        .foregroundStyle(Color.plot).chartYScale(domain: .automatic(includesZero: Self.training.contains(k)))
-        .chartXAxis { AxisMarks(values: .automatic(desiredCount: 4)) { v in AxisGridLine(stroke: StrokeStyle(lineWidth: 1, dash: [2, 3])); AxisValueLabel { if let d = v.as(Date.self) { Text(label(d, "d MMM")) } } } }
-        .chartPlotStyle { $0.border(Color.line, width: 1) }
+        .chartYScale(domain: floor...max(floor + 1, top + (top - floor) * 0.12))
+        .chartYAxis { AxisMarks(values: .automatic(desiredCount: 3)) { _ in AxisGridLine().foregroundStyle(Color.line); AxisValueLabel() } }
+        .chartXAxis { AxisMarks(values: .automatic(desiredCount: 4)) { v in AxisValueLabel { if let d = v.as(Date.self) { Text(label(d, "d MMM")) } } } }
     }
     func move(_ k: String, _ d: Int) {
         guard let i = s.db.cards.firstIndex(of: k), s.db.cards.indices.contains(i + d) else { return }

@@ -187,11 +187,11 @@ struct Nutrition: View {
     }
     /// Калорії дня й частки білків, жирів і вуглеводів за їхньою енергією.
     func dayTotal(_ t: [Double]) -> some View {
-        let energy = [t[1] * 4, t[2] * 9, t[3] * 4], sum = max(1, energy.reduce(0, +)), colors = [Color.brand, Color.strain, Color.tick]
+        let energy = [t[1] * 4, t[2] * 9, t[3] * 4], sum = max(1, energy.reduce(0, +)), colors = [Color.plot, Color.brand, Color.tick]
         return VStack(spacing: 14) {
             Arc(parts: (0..<3).map { Arc.Part(share: energy[$0] / sum, color: colors[$0]) })
                 .frame(maxWidth: 260).frame(height: 130)
-                .overlay(alignment: .bottom) { VStack(spacing: 0) { Text(grouped(t[0])).digits(36).lineLimit(1).minimumScaleFactor(0.5); Text("ккал").font(.subheadline).foregroundStyle(Color.quiet) }.padding(.horizontal, 34).dynamicTypeSize(...DynamicTypeSize.xxxLarge) }
+                .overlay(alignment: .bottom) { VStack(spacing: 0) { Text(grouped(t[0])).digits(50).lineLimit(1).minimumScaleFactor(0.5); Text("ккал").font(.subheadline).foregroundStyle(Color.quiet) }.padding(.horizontal, 34).dynamicTypeSize(...DynamicTypeSize.xxxLarge) }
             HStack(spacing: 8) {
                 ForEach(0..<3, id: \.self) { i in
                     VStack(spacing: 2) {

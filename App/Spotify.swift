@@ -359,9 +359,9 @@ struct Music: View {
                 Text(m.devices.contains { !$0.restricted } ? "Виберіть пристрій і запустіть плейлист." : "Активного пристрою немає. Відкрийте Spotify, увімкніть будь-який трек і поверніться сюди.").foregroundStyle(Color.quiet)
             } else {
                 AsyncImage(url: m.artwork) { $0.resizable().scaledToFit() } placeholder: { Image(systemName: "music.note").font(.largeTitle).foregroundStyle(Color.quiet).frame(maxWidth: .infinity, minHeight: 200).background(Color.raised) }
-                    .frame(maxWidth: .infinity, maxHeight: 260).clipShape(RoundedRectangle(cornerRadius: 4)).accessibilityLabel("Обкладинка альбому")
+                    .frame(maxWidth: .infinity, maxHeight: 260).clipShape(RoundedRectangle(cornerRadius: 20)).accessibilityLabel("Обкладинка альбому")
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(m.title).font(.title2.bold())
+                    Text(m.title).poster(28)
                     Text(m.artist).foregroundStyle(Color.quiet)
                 }
                 TimelineView(.periodic(from: .now, by: 1)) { t in
@@ -396,7 +396,7 @@ struct Music: View {
                     Button { m.send("play", p.uri) } label: {
                         HStack(spacing: 12) {
                             AsyncImage(url: p.image) { $0.resizable().scaledToFill() } placeholder: { Image(systemName: "music.note.list").frame(width: 48, height: 48).background(Color.raised) }
-                                .frame(width: 48, height: 48).clipShape(RoundedRectangle(cornerRadius: 4))
+                                .frame(width: 48, height: 48).clipShape(RoundedRectangle(cornerRadius: 12))
                             Text(p.name).foregroundStyle(Color.words).multilineTextAlignment(.leading)
                             Spacer(minLength: 0)
                         }.contentShape(Rectangle())

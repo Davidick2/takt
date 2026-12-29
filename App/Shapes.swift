@@ -112,7 +112,7 @@ struct Badge: View {
         case .gold: return .record
         case .emerald: return .gain
         case .diamond: return .accentInk
-        case .legend: return .plot
+        case .legend: return Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? UIColor(red: 0.80, green: 0.62, blue: 1, alpha: 1) : UIColor(red: 0.44, green: 0.16, blue: 0.75, alpha: 1) })
         }
     }
     var body: some View {
@@ -177,6 +177,7 @@ struct Track<S: ShapeStyle>: View {
 /// Кінець грифа з дисками одного боку.
 struct Barbell: View {
     let side: [Double]
+    var metal = Color.quiet
     static func color(_ kg: Double) -> Color {
         switch kg {
         case 25...: return Color(red: 0.90, green: 0.28, blue: 0.30)
@@ -197,9 +198,9 @@ struct Barbell: View {
             c.translateBy(x: (s.width - total * k) / 2, y: s.height / 2)
             c.scaleBy(x: k, y: k)
             func bar(_ x: CGFloat, _ w: CGFloat, _ h: CGFloat, _ r: CGFloat) -> Path { Path(roundedRect: CGRect(x: x, y: -h / 2, width: w, height: h), cornerRadius: r) }
-            c.fill(bar(0, 28, 7, 2), with: .color(Color.quiet.opacity(0.6)))
-            c.fill(bar(31, total - 31, 10, 2), with: .color(Color.quiet.opacity(0.85)))
-            c.fill(bar(26, 5, 22, 1.5), with: .color(Color.quiet))
+            c.fill(bar(0, 28, 7, 2), with: .color(metal.opacity(0.6)))
+            c.fill(bar(31, total - 31, 10, 2), with: .color(metal.opacity(0.85)))
+            c.fill(bar(26, 5, 22, 1.5), with: .color(metal))
             var x: CGFloat = 33
             for d in disks {
                 let shape = bar(x, d.width, d.height, 3)

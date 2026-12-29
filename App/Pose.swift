@@ -27,12 +27,27 @@ struct Pose: View {
         .accessibilityElement(children: .ignore).accessibilityLabel(e.name)
     }
 }
-/// Мала фігура вправи для списків, просто на тлі екрана.
+/// Фігура вправи на плитці для списків.
 struct Portrait: View {
     let e: Exercise
     var size: CGFloat = 46
     var body: some View {
-        Pose(e: e).frame(width: size, height: size).accessibilityHidden(true)
+        Pose(e: e).padding(size * 0.05).frame(width: size, height: size)
+            .background(Color.stage, in: RoundedRectangle(cornerRadius: size * 0.28, style: .continuous)).accessibilityHidden(true)
+    }
+}
+/// Фігури вправ дня в ряд, решта числом.
+struct Lineup: View {
+    let blocks: [Block]
+    var limit = 5
+    var body: some View {
+        HStack(spacing: 8) {
+            ForEach(blocks.prefix(limit)) { b in
+                Pose(e: b.ex).padding(3).frame(maxWidth: 58).aspectRatio(1, contentMode: .fit).background(Color.white.opacity(0.16), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            }
+            if blocks.count > limit { Text("+\(blocks.count - limit)").digits(20).frame(minWidth: 30) }
+            Spacer(minLength: 0)
+        }.accessibilityHidden(true)
     }
 }
 
@@ -80,9 +95,8 @@ struct Demo: View {
                 .aspectRatio(4 / 3, contentMode: .fit)
                 .overlay(alignment: .bottomTrailing) {
                     if reel != nil {
-                        Image(systemName: playing ? "pause.fill" : "play.fill").font(.caption).foregroundStyle(.white)
-                            .frame(width: 24, height: 24).background(Color.brand, in: Circle()).padding(.horizontal, 10).padding(.vertical, 7)
-                            .background(Color(red: 0.80, green: 0.91, blue: 1), in: RoundedRectangle(cornerRadius: 10)).padding(12)
+                        Image(systemName: playing ? "pause.fill" : "play.fill").font(.subheadline).foregroundStyle(Color.ink)
+                            .frame(width: 40, height: 40).background(Color.brand, in: Circle()).padding(12)
                     }
                 }
                 .contentShape(Rectangle())
@@ -93,7 +107,7 @@ struct Demo: View {
                 Text("Показано схожу вправу: " + near.name).font(.subheadline).foregroundStyle(Color.ink).padding(12)
             }
         }
-        .background(.white).clipShape(RoundedRectangle(cornerRadius: 16)).overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(Color.line, lineWidth: 1))
+        .background(.white).clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
         .onAppear {
             if reel == nil, let url = Moves.movie(e) { reel = Reel(url) }
             playing = reel != nil && !still

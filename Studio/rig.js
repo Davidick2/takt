@@ -105,9 +105,10 @@ export class Rig{
       set('lowerarm01.'+s,mm(part(tw,.3),Ql));X[b['lowerarm01.'+s]]=el;set('lowerarm02.'+s,mm(part(tw,.75),Ql));set('wrist.'+s,hand);X[b['wrist.'+s]]=wrist;
       const g=A.grip??1,n=r.n;
       for(let k=1;k<5;k++)set(`metacarpal${k}.${s}`,hand);
-      for(let k=2;k<=5;k++){let q=hand,sum=0;const ang=[62,82,48];for(let j=1;j<=3;j++){const nm=`finger${k}-${j}.${s}`,o=B[b[nm]],d=norm(sub(o.t,o.h));sum+=(ang[j-1]*g+(1-g)*4)*rad;set(nm,mm(hand,axis(cross(r.f,n),sum)))}}
-      {let q=hand;const o=B[b['finger1-1.'+s]],d=norm(sub(B[b['finger1-3.'+s]].t,o.h)),a1=axis(cross(d,n),38*rad*g),a2=axis(cross(d,r.f),0);
-        set('finger1-1.'+s,mm(hand,a1));const c=mm(hand,mm(axis(r.f,(s==='L'?1:-1)*20*rad*g),a1));set('finger1-2.'+s,c);set('finger1-3.'+s,mm(hand,mm(axis(r.f,(s==='L'?1:-1)*45*rad*g),a1)))}
+      for(let k=2;k<=5;k++){let q=hand,sum=0;const ang=[66,88,54];for(let j=1;j<=3;j++){const nm=`finger${k}-${j}.${s}`,o=B[b[nm]],d=norm(sub(o.t,o.h));sum+=(ang[j-1]*g+(1-g)*4)*rad;set(nm,mm(hand,axis(cross(r.f,n),sum)))}}
+      // Великий палець огинає рукоять назустріч решті пальців.
+      {const w=A.thumb??g,mix=(x,y,z)=>add(add(mul(r.f,x),mul(r.n,y)),mul(r.th,z));
+        [[.42,.80,.36],[.80,.42,-.22],[.62,-.06,-.78]].forEach((k,j)=>{const nm=`finger1-${j+1}.${s}`,o=B[b[nm]],d=norm(sub(o.t,o.h));set(nm,mm(hand,minRot(d,norm(lerp(d,norm(mix(...k)),w)))))})}
       // Нога
       set('pelvis.'+s,Qp);const H=set('upperleg01.'+s,I);
       const up=norm(G.up||[0,1,0]),dir=norm(G.dir||[sg*.18,0,1]),foot=mm(frame(dir,up),tr(frame(r.toe,[0,1,0])));

@@ -8,90 +8,120 @@ private func dynamic(_ dark: UInt32, _ light: UInt32) -> Color {
     Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? hex(dark) : hex(light) })
 }
 extension Color {
-    /// Акцент малюнків і графіків.
-    static let brand = Color(uiColor: hex(0x33A6FF))
-    /// Заливка головної кнопки під білий текст.
-    static let action = Color(uiColor: hex(0x0F76D4))
-    static let ink = Color(uiColor: hex(0x14181C))
-    static let base = dynamic(0x2A2F35, 0xF6F7F9)
-    static let panel = dynamic(0x30363D, 0xFFFFFF)
-    /// Темні поля й кнопки, утоплені в тло.
-    static let raised = dynamic(0x1E2227, 0xE6E9EE)
-    static let line = dynamic(0x565D65, 0xC6CCD4)
-    /// М’яка синя заливка малих кнопок.
-    static let soft = dynamic(0x2B4A63, 0xDCEBF8)
-    static let softInk = dynamic(0x7CC7FF, 0x0B5FAE)
-    /// Тло під схемою тіла.
-    static let stage = dynamic(0x353C44, 0xE9EDF1)
-    static let words = dynamic(0xFFFFFF, 0x1B1F24)
-    static let quiet = dynamic(0xA3A9B0, 0x565D66)
-    static let accentInk = dynamic(0x4DB1FF, 0x0B5FAE)
+    /// Тепло працюючого м’яза: головна дія, відпочинок і вибрані елементи.
+    static let brand = Color(uiColor: hex(0xFF7F4D))
+    /// Заливка головної кнопки під темний текст.
+    static let action = brand
+    static let ink = Color(uiColor: hex(0x14161C))
+    static let base = dynamic(0x0E1015, 0xF2F3F7)
+    static let panel = dynamic(0x1A1D25, 0xFFFFFF)
+    /// Поля й кнопки на панелі.
+    static let raised = dynamic(0x2A2E39, 0xE8EAF0)
+    static let line = dynamic(0x323744, 0xD6D9E1)
+
+    /// Тло під фігурами.
+    static let stage = dynamic(0x242833, 0xE9EBF1)
+    static let words = dynamic(0xFFFFFF, 0x171A21)
+    static let quiet = dynamic(0xA9AFBC, 0x565C68)
+    static let accentInk = dynamic(0xFF9D75, 0xA8380B)
     static let record = dynamic(0xFFC83D, 0x8A5600)
-    static let done = dynamic(0x1F4A33, 0xCFF0DA)
-    static let tick = Color(uiColor: hex(0x34C759))
-    static let gain = dynamic(0x4CD964, 0x0B6B33)
+    static let done = dynamic(0x143F2D, 0xCDF3DC)
+    static let tick = Color(uiColor: hex(0x35D483))
+    static let gain = dynamic(0x4ADE8F, 0x0A6B3B)
     static let strain = Color(uiColor: hex(0xFF4D3D))
-    /// Точки й лінії графіків.
-    static let plot = dynamic(0xA97BFF, 0x7A3FF2)
+    /// Точки, лінії та стовпчики графіків.
+    static let plot = dynamic(0x7FA6FF, 0x2B55DF)
     /// М’яз, який у цій вправі чи занятті не працює.
-    static let muscle = dynamic(0x9BA3AC, 0xB4BBC3)
+    static let muscle = dynamic(0x858D9B, 0xB4BBC6)
     /// Обличчя, руки та стопи на схемі м’язів і волосся, помітне на обох фонах.
     static let skin = dynamic(0xE9ECEF, 0xD3D8DE)
-    static let hair = dynamic(0x6B737C, 0x5B636C)
+    static let hair = dynamic(0x5C6472, 0x5B636C)
 }
-/// Непрозорі панелі вгорі й унизу, спільні для всіх вкладок.
+/// Колір тренувального дня. Ним залито картку, тренування й дату в календарі.
+struct Hue: Equatable {
+    let tone: Tone
+    /// Від понеділка до неділі. На кожному читається білий текст.
+    static let all = [0x7A35B8, 0x2B55DF, 0x0A6C8C, 0xB3236B, 0x7A5A12, 0x0B7355, 0x4A45C0].map { Hue(tone: Tone($0)) }
+    /// День без дати отримує сталий колір за назвою.
+    static func of(_ p: Plan) -> Hue {
+        let n = p.day > 0 ? p.day - 1 : p.title.unicodeScalars.reduce(0) { ($0 + Int($1.value)) % 7 }
+        return all[n % 7]
+    }
+    var color: Color { tone.color }
+    var fill: LinearGradient { LinearGradient(colors: [tone.color, tone.shade(-0.34).color], startPoint: .topLeading, endPoint: .bottomTrailing) }
+    /// Відтінок для крапок і рамок на тлі екрана.
+    var mark: Color {
+        let light = UIColor(tone.color), dark = UIColor(tone.shade(0.4).color)
+        return Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? dark : light })
+    }
+}
+/// Панелі вгорі й унизу, спільні для всіх вкладок.
 @MainActor func chrome() {
     let bar = UITabBarAppearance()
     bar.configureWithOpaqueBackground()
-    bar.backgroundColor = UIColor(Color.base); bar.shadowColor = UIColor(Color.line)
+    bar.backgroundColor = UIColor(Color.base); bar.shadowColor = .clear
     for look in [bar.stackedLayoutAppearance, bar.inlineLayoutAppearance, bar.compactInlineLayoutAppearance] {
         look.normal.iconColor = UIColor(Color.quiet); look.normal.titleTextAttributes = [.foregroundColor: UIColor(Color.quiet)]
-        look.selected.iconColor = UIColor(Color.words); look.selected.titleTextAttributes = [.foregroundColor: UIColor(Color.words)]
+        look.selected.iconColor = UIColor(Color.accentInk); look.selected.titleTextAttributes = [.foregroundColor: UIColor(Color.accentInk)]
     }
     UITabBar.appearance().standardAppearance = bar; UITabBar.appearance().scrollEdgeAppearance = bar
     let top = UINavigationBarAppearance()
     top.configureWithOpaqueBackground()
     top.backgroundColor = UIColor(Color.base); top.shadowColor = .clear
-    top.titleTextAttributes = [.foregroundColor: UIColor(Color.words)]; top.largeTitleTextAttributes = [.foregroundColor: UIColor(Color.words)]
+    let large = UIFontMetrics(forTextStyle: .largeTitle).scaledFont(for: .systemFont(ofSize: 40, weight: .heavy, width: .condensed), maximumPointSize: 58)
+    top.titleTextAttributes = [.foregroundColor: UIColor(Color.words)]; top.largeTitleTextAttributes = [.foregroundColor: UIColor(Color.words), .font: large]
     UINavigationBar.appearance().standardAppearance = top; UINavigationBar.appearance().scrollEdgeAppearance = top; UINavigationBar.appearance().compactAppearance = top
 }
 
-/// Одна головна дія екрана: суцільна синя кнопка.
+/// Одна головна дія екрана.
 struct MainButton: ButtonStyle {
     @Environment(\.isEnabled) private var enabled
+    var fill = Color.action
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.headline).multilineTextAlignment(.center)
-            .padding(.horizontal, 12).padding(.vertical, 6)
-            .frame(maxWidth: .infinity, minHeight: 48)
-            .foregroundStyle(enabled ? Color.white : Color.quiet)
-            .background(enabled ? Color.action : Color.raised, in: RoundedRectangle(cornerRadius: 10))
+            .font(.headline.weight(.bold)).multilineTextAlignment(.center)
+            .padding(.horizontal, 14).padding(.vertical, 6)
+            .frame(maxWidth: .infinity, minHeight: 54)
+            .foregroundStyle(enabled ? Color.ink : Color.quiet)
+            .background(enabled ? fill : Color.raised, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
             .contentShape(Rectangle())
-            .opacity(configuration.isPressed ? 0.7 : 1)
+            .scaleEffect(configuration.isPressed ? 0.98 : 1).opacity(configuration.isPressed ? 0.8 : 1)
     }
 }
-/// Другорядна дія: темна кнопка з білим текстом.
+/// Другорядна дія.
 struct QuietButton: ButtonStyle {
     @Environment(\.isEnabled) private var enabled
     var fill = true
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.subheadline.weight(.semibold))
-            .padding(.horizontal, 10)
-            .frame(maxWidth: fill ? .infinity : nil, minHeight: 44)
-            .background(Color.raised, in: RoundedRectangle(cornerRadius: 10))
+            .padding(.horizontal, 12)
+            .frame(maxWidth: fill ? .infinity : nil, minHeight: 46)
+            .background(Color.raised, in: RoundedRectangle(cornerRadius: 15, style: .continuous))
             .foregroundStyle(enabled ? Color.words : Color.quiet)
             .contentShape(Rectangle())
             .opacity(configuration.isPressed ? 0.6 : 1)
     }
 }
-/// Вигляд малої синьої кнопки. Зона дотику лишається 44 пункти.
+/// Кнопка на кольоровій картці. Бере колір тексту картки.
+struct GlassButton: ButtonStyle {
+    var tint = Color.white
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.subheadline.weight(.semibold)).foregroundStyle(tint)
+            .padding(.horizontal, 12).frame(maxWidth: .infinity, minHeight: 46)
+            .background(tint.opacity(0.16), in: RoundedRectangle(cornerRadius: 15, style: .continuous))
+            .contentShape(Rectangle())
+            .opacity(configuration.isPressed ? 0.6 : 1)
+    }
+}
+/// Вигляд малої кнопки. Зона дотику лишається 44 пункти.
 struct Chip: ViewModifier {
     func body(content: Content) -> some View {
-        content.font(.subheadline.weight(.semibold)).lineLimit(1).foregroundStyle(Color.softInk)
-            .padding(.horizontal, 11).frame(minWidth: 44, minHeight: 34)
-            .background(Color.soft, in: RoundedRectangle(cornerRadius: 10))
-            .frame(minHeight: 44).contentShape(Rectangle())
+        content.font(.subheadline.weight(.semibold)).lineLimit(1).foregroundStyle(Color.words)
+            .padding(.horizontal, 12).frame(minWidth: 36, minHeight: 36)
+            .background(Color.raised, in: Capsule())
+            .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
     }
 }
 struct ChipButton: ButtonStyle {
@@ -120,25 +150,6 @@ struct Mark: View {
         .accessibilityHidden(true)
     }
 }
-/// Тонка смуга, поділена на вправи.
-struct Segments: View {
-    let parts: [Double]
-    var current = -1
-    var body: some View {
-        HStack(spacing: 3) {
-            ForEach(parts.indices, id: \.self) { i in
-                GeometryReader { g in
-                    ZStack(alignment: .leading) {
-                        Capsule().fill(i == current ? Color.quiet.opacity(0.55) : Color.raised)
-                        Capsule().fill(Color.brand).frame(width: g.size.width * min(1, max(0, parts[i])))
-                    }
-                }
-            }
-        }
-        .frame(height: 4)
-        .accessibilityHidden(true)
-    }
-}
 
 extension View {
     /// Спільне тло списків для темної й світлої тем.
@@ -146,16 +157,27 @@ extension View {
         scrollContentBackground(.hidden).background(Color.base.ignoresSafeArea()).foregroundStyle(Color.words)
     }
     func card() -> some View { listRowBackground(Color.panel) }
-    /// Картка без заливки з тонкою рамкою.
-    func outline(_ inset: CGFloat = 16) -> some View {
-        padding(inset).frame(maxWidth: .infinity, alignment: .leading).contentShape(RoundedRectangle(cornerRadius: 16))
-            .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(Color.line, lineWidth: 1))
+    /// Картка на тлі екрана.
+    func slab(_ inset: CGFloat = 18) -> some View {
+        padding(inset).frame(maxWidth: .infinity, alignment: .leading).contentShape(RoundedRectangle(cornerRadius: 24))
+            .background(Color.panel, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+    }
+    /// Картка, залита кольором дня.
+    func flood(_ hue: Hue, _ inset: CGFloat = 18) -> some View {
+        padding(inset).frame(maxWidth: .infinity, alignment: .leading).foregroundStyle(Color.white).contentShape(RoundedRectangle(cornerRadius: 28))
+            .background(hue.fill, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
+    }
+    /// М’яке світло під фігурою на кольоровій картці.
+    func lit() -> some View {
+        background { Circle().fill(RadialGradient(colors: [.white.opacity(0.34), .white.opacity(0)], center: .center, startRadius: 0, endRadius: 90)).scaleEffect(1.25) }
     }
     /// Рядок списку просто на тлі екрана.
     func plainRow() -> some View { listRowBackground(Color.base).listRowSeparator(.hidden) }
     func chip() -> some View { modifier(Chip()) }
     /// Великі рівні цифри, які зростають разом із системним розміром тексту.
-    func digits(_ size: CGFloat) -> some View { modifier(Digits(size)) }
+    func digits(_ size: CGFloat) -> some View { modifier(Digits(size, .compressed)) }
+    /// Заголовок вузьким жирним шрифтом, щоб довгі українські слова лишалися великими.
+    func poster(_ size: CGFloat) -> some View { modifier(Digits(size, .condensed)) }
     @MainActor func errors(_ s: Store) -> some View {
         alert("Такт", isPresented: Binding(get: { !s.errorText.isEmpty }, set: { if !$0 { s.errorText = "" } })) {
             Button("Добре") { s.errorText = "" }
@@ -164,8 +186,9 @@ extension View {
 }
 struct Digits: ViewModifier {
     @ScaledMetric private var size: CGFloat
-    init(_ size: CGFloat) { _size = ScaledMetric(wrappedValue: size, relativeTo: .title) }
-    func body(content: Content) -> some View { content.font(.system(size: size, weight: .bold).monospacedDigit()) }
+    let width: Font.Width
+    init(_ size: CGFloat, _ width: Font.Width) { _size = ScaledMetric(wrappedValue: size, relativeTo: .title); self.width = width }
+    func body(content: Content) -> some View { content.font(.system(size: size, weight: .heavy).width(width).monospacedDigit()) }
 }
 /// Рядок, який за великого тексту переноситься вертикально.
 struct Flow<Content: View>: View {

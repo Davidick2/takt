@@ -19,7 +19,8 @@ public struct Guide {
 }
 public extension Exercise {
     var guide: Guide {
-        if let g = Guide.all[motion] { return g }
+        // Точна техніка вправи важливіша за спільну для її руху.
+        if let g = Guide.all[id] ?? Guide.all[motion] { return g }
         return Guide(steps: cue.isEmpty ? [] : [cue], mistakes: error.isEmpty ? [] : [error])
     }
 }

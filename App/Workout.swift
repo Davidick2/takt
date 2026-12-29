@@ -21,6 +21,7 @@ struct Workout: View {
     @State private var invalid: UUID?
     @State private var lastTap = Date.distantPast
     @FocusState private var field: String?
+    var hue: Hue { s.db.active.map { Hue.of($0.original) } ?? Hue.all[1] }
 
     var body: some View {
         NavigationStack {
@@ -41,7 +42,7 @@ struct Workout: View {
             ScrollViewReader { proxy in
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 32) {
-                        if !s.db.focus { Text(a.plan.title).font(.title.bold()).accessibilityAddTraits(.isHeader) }
+                        if !s.db.focus { Text(a.plan.title).poster(34).accessibilityAddTraits(.isHeader) }
                         ForEach(a.plan.blocks) { b in
                             if let i = a.plan.blocks.firstIndex(where: { $0.id == b.id }), !s.db.focus || i == a.index {
                                 exercise(a, i).id(b.id)
@@ -117,11 +118,11 @@ struct Workout: View {
 
     // MARK: Верх
     func header(_ a: Session) -> some View {
-        VStack(spacing: 4) {
+        VStack(spacing: 2) {
             HStack(spacing: 4) {
                 Button { s.show = false } label: { Image(systemName: "chevron.down").frame(width: 44, height: 44) }.accessibilityLabel("Згорнути")
                 TimelineView(.periodic(from: .now, by: 1)) { t in
-                    Text(clock(a.elapsed(t.date))).digits(20).lineLimit(1).minimumScaleFactor(0.6).accessibilityLabel("Тривалість " + clock(a.elapsed(t.date)))
+                    Text(clock(a.elapsed(t.date))).digits(30).lineLimit(1).minimumScaleFactor(0.6).accessibilityLabel("Тривалість " + clock(a.elapsed(t.date)))
                 }
                 Button { s.change { $0.toggle(.now) } } label: { Image(systemName: a.pause == nil ? "pause.fill" : "play.fill").frame(width: 44, height: 44) }
                     .accessibilityLabel(a.pause == nil ? "Пауза тренування" : "Продовжити тренування")
@@ -131,14 +132,12 @@ struct Workout: View {
                         .accessibilityLabel("Обсяг " + grouped(a.volume) + " кг")
                 }
                 Button { hide(); finish = true } label: {
-                    Text("Завершити").font(.subheadline.bold()).foregroundStyle(Color.white).padding(.horizontal, 14).frame(minHeight: 38).background(Color.action, in: RoundedRectangle(cornerRadius: 10)).frame(minHeight: 44).contentShape(Rectangle())
+                    Text("Завершити").chip()
                 }.fixedSize()
             }
-            Segments(parts: a.plan.blocks.map(closed), current: a.index)
+            if !size.isAccessibilitySize && !a.plan.blocks.isEmpty { strip(a) }
             HStack(spacing: 0) {
-                if s.db.focus { step(a, -1, "chevron.left", "Попередня вправа") }
                 counter(a)
-                if s.db.focus { step(a, 1, "chevron.right", "Наступна вправа") }
                 Spacer()
                 Button(s.db.focus ? "Усі вправи" : "Фокус") { s.db.focus.toggle() }.font(.subheadline.weight(.semibold)).foregroundStyle(Color.accentInk).frame(minHeight: 44)
             }
@@ -153,9 +152,31 @@ struct Workout: View {
                 .frame(minHeight: 44).padding(.horizontal, 4)
         }.accessibilityHint("Відкриває порядок вправ")
     }
-    func step(_ a: Session, _ d: Int, _ icon: String, _ title: String) -> some View {
-        Button { hide(); s.change { $0.index += d } } label: { Image(systemName: icon).frame(width: 44, height: 44) }
-            .disabled(!a.plan.blocks.indices.contains(a.index + d)).accessibilityLabel(title)
+    /// Стрічка вправ тренування. Кільце показує виконані підходи, дотик відкриває вправу.
+    func strip(_ a: Session) -> some View {
+        ScrollViewReader { proxy in
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 10) {
+                    ForEach(a.plan.blocks) { b in
+                        let on = b.id == a.current?.id, part = closed(b)
+                        Button { hide(); s.change { t in t.index = t.plan.blocks.firstIndex { $0.id == b.id } ?? 0 } } label: {
+                            Pose(e: b.ex).padding(7).frame(width: 54, height: 54)
+                                .background { if on { Circle().fill(hue.fill) } else { Circle().fill(Color.panel) } }
+                                .overlay(Circle().inset(by: 1.5).stroke(on ? Color.words : Color.line, lineWidth: 3))
+                                .overlay(Circle().inset(by: 1.5).trim(from: 0, to: part).stroke(Color.tick, style: StrokeStyle(lineWidth: 3, lineCap: .round)).rotationEffect(.degrees(-90)))
+                                .overlay(alignment: .bottomTrailing) { if part >= 1 { Image(systemName: "checkmark").font(.system(size: 9, weight: .black)).foregroundStyle(Color.ink).frame(width: 18, height: 18).background(Color.tick, in: Circle()) } }
+                                .contentShape(Circle())
+                        }
+                        .buttonStyle(.plain).id(b.id)
+                        .accessibilityElement(children: .ignore).accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
+                        .accessibilityLabel(b.ex.name + ", закрито \(b.rows.filter { !$0.open }.count) із \(b.rows.count)")
+                    }
+                }.padding(.horizontal, 16).padding(.vertical, 2)
+            }
+            .padding(.horizontal, -16)
+            .onAppear { if let id = a.current?.id { proxy.scrollTo(id, anchor: .center) } }
+            .onChange(of: a.index) { _, _ in if let id = a.current?.id { move(still) { proxy.scrollTo(id, anchor: .center) } } }
+        }
     }
 
     // MARK: Вправа
@@ -164,12 +185,12 @@ struct Workout: View {
         return VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .top, spacing: 8) {
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(title(a, i)).font(.title3.bold()).foregroundStyle(Color.accentInk).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
+                    Text(title(a, i)).poster(26).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
                     Text(b.ex.gear + " · " + b.ex.mode.label).font(.subheadline).foregroundStyle(Color.quiet)
                     if !b.note.isEmpty { Label(b.note, systemImage: "pin.fill").font(.subheadline).foregroundStyle(Color.quiet) }
                 }
                 Spacer(minLength: 0)
-                HStack(spacing: 6) {
+                HStack(spacing: 2) {
                     Button { technique = b.ex } label: { Image(systemName: "chart.xyaxis.line") }.buttonStyle(ChipButton()).accessibilityLabel("Техніка й історія")
                     more(a, b, i)
                 }
@@ -181,7 +202,7 @@ struct Workout: View {
                     guard let k = a.plan.blocks.firstIndex(where: { $0.id == b.id }) else { return }
                     a.plan.blocks[k].rows.append(b.rows.last(where: { $0.kind != "W" })?.fresh() ?? starter(b.ex))
                 }
-            } label: { Text("+ Додати підхід" + (b.rows.last.map { $0.rest > 0 ? " (" + clock($0.rest) + ")" : "" } ?? "")).monospacedDigit() }.buttonStyle(QuietButton())
+            } label: { Label("Ще підхід", systemImage: "plus") }.buttonStyle(QuietButton())
         }
     }
     func title(_ a: Session, _ i: Int) -> String {
@@ -219,51 +240,52 @@ struct Workout: View {
             let range = [Mode.time, .cardio].contains(b.ex.mode) || r.kind == "W" ? "" : "Діапазон \(r.low)–\(r.high) · відпочинок " + clock(r.rest)
             let disks = b.ex.gear == "Штанга" && b.ex.mode == .load ? Barbell.side(aim.kg, s.db) : nil
             VStack(alignment: .leading, spacing: 10) {
-                HStack(alignment: .center, spacing: 12) {
-                    if !size.isAccessibilitySize {
-                        Button { technique = b.ex } label: {
-                            Pose(e: b.ex).frame(width: 104, height: 104)
-                                .overlay(alignment: .bottomTrailing) { Image(systemName: "play.fill").font(.caption2).foregroundStyle(.white).frame(width: 24, height: 24).background(Color.action, in: Circle()) }
-                                .contentShape(Rectangle())
-                        }.buttonStyle(.plain).accessibilityLabel("Техніка вправи")
-                    }
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(r.kind == "W" ? "Розминка" : "Ціль · підхід \(n + 1) із \(b.rows.filter { $0.kind != "W" }.count)").font(.subheadline).foregroundStyle(Color.quiet)
+                HStack(alignment: .center, spacing: 4) {
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(r.kind == "W" ? "Розминка" : "Ціль · підхід \(n + 1) із \(b.rows.filter { $0.kind != "W" }.count)").font(.subheadline.weight(.semibold)).opacity(0.9)
                         big(aim, b.ex.mode)
-                        Text(before).font(.subheadline).foregroundStyle(Color.quiet)
-                        if !range.isEmpty { Text(range).font(.subheadline).foregroundStyle(Color.quiet) }
+                        Text(before).font(.subheadline.weight(.medium))
+                        if !range.isEmpty { Text(range).font(.footnote).fixedSize(horizontal: false, vertical: true) }
                     }
+                    .layoutPriority(1)
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(["Ціль " + aim.result(b.ex.mode), before, range].filter { !$0.isEmpty }.joined(separator: ". "))
                     Spacer(minLength: 0)
+                    if !size.isAccessibilitySize {
+                        Button { technique = b.ex } label: {
+                            Pose(e: b.ex).frame(width: 118, height: 118).lit()
+                                .overlay(alignment: .bottomTrailing) { Image(systemName: "play.fill").font(.caption).foregroundStyle(hue.color).frame(width: 30, height: 30).background(.white, in: Circle()) }
+                                .contentShape(Rectangle())
+                        }.buttonStyle(.plain).accessibilityLabel("Техніка вправи")
+                    }
                 }
                 if let disks {
                     Button { self.disks = true } label: {
                         HStack(spacing: 10) {
-                            if !size.isAccessibilitySize { Barbell(side: disks).frame(width: 74, height: 34) }
+                            if !size.isAccessibilitySize { Barbell(side: disks, metal: .white).frame(width: 96, height: 40).padding(.horizontal, 6).padding(.vertical, 3).background(Color.black.opacity(0.35), in: RoundedRectangle(cornerRadius: 10, style: .continuous)) }
                             Text(disks.isEmpty ? "Лише гриф" : disks.map(ua).joined(separator: " + ") + " на бік")
                             Spacer(minLength: 0)
-                            Image(systemName: "chevron.right").font(.caption.bold()).foregroundStyle(Color.quiet)
+                            Image(systemName: "chevron.right").font(.caption.bold())
                         }
-                    }.buttonStyle(QuietButton()).accessibilityLabel("Диски на один бік: " + (disks.isEmpty ? "лише гриф" : disks.map(ua).joined(separator: " + ")))
+                    }.buttonStyle(.plain).font(.subheadline.weight(.semibold)).frame(minHeight: 44).accessibilityLabel("Диски на один бік: " + (disks.isEmpty ? "лише гриф" : disks.map(ua).joined(separator: " + ")))
                 }
                 if let proposed, !same {
-                    Button { accept(b, advice ?? []) } label: { Label("Спробувати " + proposed.result(b.ex.mode), systemImage: "arrow.up.right") }.buttonStyle(ChipButton())
-                    Text("Минулого разу всі підходи були на верхній межі із запасом.").font(.subheadline).foregroundStyle(Color.quiet)
+                    Button { accept(b, advice ?? []) } label: { Label("Спробувати " + proposed.result(b.ex.mode), systemImage: "arrow.up.right") }.buttonStyle(MainButton(fill: .white))
+                    Text("Минулого разу всі підходи були на верхній межі із запасом.").font(.subheadline)
                 }
             }
-            .monospacedDigit()
+            .monospacedDigit().flood(hue, 16)
         }
     }
     @ViewBuilder func big(_ r: Row, _ m: Mode) -> some View {
         if [Mode.load, .pair, .extra].contains(m), !r.kg.isEmpty, !r.reps.isEmpty {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text((m == .extra ? "+" : "") + r.kg.replacingOccurrences(of: ".", with: ",")).digits(36)
-                Text("кг ×").font(.headline).foregroundStyle(Color.quiet).fixedSize()
-                Text(r.reps).digits(36)
-            }.lineLimit(1).minimumScaleFactor(0.5)
+                Text((m == .extra ? "+" : "") + r.kg.replacingOccurrences(of: ".", with: ",")).digits(62)
+                Text("кг ×").poster(20).fixedSize()
+                Text(r.reps).digits(62)
+            }.lineLimit(1).minimumScaleFactor(0.4)
         } else {
-            Text(r.result(m)).digits(26).lineLimit(1).minimumScaleFactor(0.4)
+            Text(r.result(m)).digits(50).lineLimit(1).minimumScaleFactor(0.35)
         }
     }
     func template(_ a: Session, _ b: Block, _ r: Row, _ n: Int) -> Row {
@@ -290,32 +312,31 @@ struct Workout: View {
             if wide {
                 HStack(spacing: 6) {
                     Text("Сет").frame(width: 44)
-                    Text("Попередній").frame(maxWidth: .infinity)
-                    if m != .body { Text(m == .extra ? "+кг" : "кг").frame(width: 76) }
+                    Text("Минулого").frame(maxWidth: .infinity).lineLimit(1).minimumScaleFactor(0.7)
+                    if m != .body { Text(m == .extra ? "+кг" : "кг").frame(width: 70) }
                     Text("Повт.").frame(width: 60)
-                    Text("✓").frame(width: 48)
+                    Color.clear.frame(width: 48, height: 1)
                 }
-                .font(.subheadline.weight(.semibold)).padding(.horizontal, 16).accessibilityHidden(true)
+                .font(.footnote.weight(.semibold)).foregroundStyle(Color.quiet).padding(.horizontal, 6).padding(.top, 4).accessibilityHidden(true)
             }
             ForEach(b.rows) { r in
                 if let j = b.rows.firstIndex(where: { $0.id == r.id }) {
                     line(b, i, j, b.previous(j, in: past), wide).id(r.id.uuidString)
-                    if r.rest > 0 && !r.skip { pause(r) }
+                    if let a = s.db.active, a.last == r.id, a.deadline != nil { pause(r) }
                 }
             }
         }
-        .monospacedDigit().padding(.horizontal, -16)
+        .monospacedDigit().padding(6).background(Color.panel, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
     }
-    /// Відпочинок між підходами тонкою лінією. Поточний відлік замінює задану паузу.
+    /// Відлік після щойно виконаного підходу.
     func pause(_ r: Row) -> some View {
         TimelineView(.periodic(from: .now, by: 1)) { t in
-            let now = s.db.active.map { $0.last == r.id && $0.deadline != nil ? $0.left(t.date) : 0 } ?? 0
+            let left = s.db.active?.left(t.date) ?? 0
             HStack(spacing: 10) {
-                Capsule().frame(height: now > 0 ? 3 : 1.5)
-                Text(clock(now > 0 ? now : r.rest)).font(.footnote.weight(.semibold)).foregroundStyle(now > 0 || r.open ? Color.accentInk : Color.quiet)
-                Capsule().frame(height: now > 0 ? 3 : 1.5)
-            }.foregroundStyle(now > 0 ? Color.brand : Color.brand.opacity(r.open ? 0.45 : 0.2)).frame(height: 20).padding(.horizontal, 16)
-        }.accessibilityElement(children: .ignore).accessibilityLabel("Відпочинок " + clock(r.rest))
+                Track(value: Double(left) / Double(max(1, r.rest)), style: Color.brand, height: 6)
+                Text(clock(left)).font(.footnote.weight(.bold)).foregroundStyle(Color.accentInk)
+            }.frame(height: 20).padding(.horizontal, 12)
+        }.accessibilityHidden(true)
     }
     func line(_ b: Block, _ i: Int, _ j: Int, _ old: Row?, _ wide: Bool) -> some View {
         let r = b.rows[j], m = b.ex.mode
@@ -333,9 +354,9 @@ struct Workout: View {
             if !r.note.isEmpty || !r.effort.isEmpty { Text([r.effort, r.note].filter { !$0.isEmpty }.joined(separator: " · ")).font(.subheadline).foregroundStyle(Color.quiet).padding(.leading, 44) }
             if invalid == r.id { Text("Заповніть вагу й повторення числами.").font(.subheadline).foregroundStyle(Color.record).padding(.leading, 44) }
         }
-        .padding(.vertical, 4).padding(.horizontal, 16)
-        .background(r.done ? Color.done : .clear)
-        .overlay(alignment: .leading) { if active { Rectangle().fill(Color.brand).frame(width: 4) } }
+        .padding(.vertical, 4).padding(.horizontal, 6)
+        .background(r.done ? Color.done : (active ? hue.mark.opacity(0.16) : .clear), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .overlay { if active { RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(hue.mark, lineWidth: 2) } }
         .opacity(r.skip ? 0.55 : 1)
     }
     func menu(_ b: Block, _ i: Int, _ j: Int) -> some View {
@@ -355,7 +376,7 @@ struct Workout: View {
                     a.advance()
                 }
             }
-        } label: { Text(r.kind == "S" ? "\(n)" : r.kind).font(.headline).foregroundStyle(r.kind == "S" ? Color.words : Color.record).frame(width: 40, height: 34).background(r.done ? .clear : Color.raised, in: RoundedRectangle(cornerRadius: 8)).frame(width: 44, height: 44).contentShape(Rectangle()) }
+        } label: { Text(r.kind == "S" ? "\(n)" : r.kind).digits(24).foregroundStyle(r.kind == "S" ? Color.words : Color.record).lineLimit(1).minimumScaleFactor(0.5).frame(width: 44, height: 44).contentShape(Rectangle()) }
             .accessibilityLabel(r.kind == "W" ? "Розминка, дії" : "Підхід \(n), дії")
     }
     @ViewBuilder func inputs(_ r: Row, _ m: Mode, _ wide: Bool) -> some View {
@@ -369,32 +390,32 @@ struct Workout: View {
                 HStack(spacing: 6) { Text("Права").font(.subheadline).frame(minWidth: 54, alignment: .leading); input("Праворуч, кг", r, "x"); input("Праворуч, повторення", r, "y") }
             }
         default:
-            input("Вага, кг", r, "w").frame(width: wide ? 76 : nil)
+            input("Вага, кг", r, "w").frame(width: wide ? 70 : nil)
             input("Повторення", r, "n").frame(width: wide ? 60 : nil)
         }
     }
     func input(_ name: String, _ r: Row, _ key: Character) -> some View {
         TextField("—", text: text(r, key))
             .keyboardType(key == "w" || key == "x" ? .decimalPad : .numberPad)
-            .font(.body.weight(r.done ? .bold : .semibold))
+            .font(.title3.weight(.bold))
             .foregroundStyle(Color.words)
             .multilineTextAlignment(.center)
             .focused($field, equals: r.id.uuidString + String(key))
             .frame(minHeight: 44)
-            .background(r.done ? .clear : Color.raised, in: RoundedRectangle(cornerRadius: 10))
-            .overlay { if field == r.id.uuidString + String(key) { RoundedRectangle(cornerRadius: 10).stroke(Color.brand, lineWidth: 2) } }
+            .background(r.done ? .clear : Color.raised, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
+            .overlay { if field == r.id.uuidString + String(key) { RoundedRectangle(cornerRadius: 13, style: .continuous).stroke(Color.brand, lineWidth: 2) } }
             .accessibilityLabel(name)
     }
     @ViewBuilder func check(_ b: Block, _ r: Row, _ j: Int) -> some View {
         if r.done || r.skip {
             Image(systemName: r.done ? "checkmark" : "minus").font(.headline)
-                .foregroundStyle(r.done ? Color.ink : Color.quiet).frame(width: 40, height: 34)
-                .background(r.done ? Color.tick : .clear, in: RoundedRectangle(cornerRadius: 8)).frame(width: 48, height: 44)
+                .foregroundStyle(r.done ? Color.ink : Color.quiet).frame(width: 36, height: 36)
+                .background(r.done ? Color.tick : .clear, in: Circle()).frame(width: 48, height: 44)
                 .accessibilityLabel(r.done ? "Виконано" : "Пропущено")
         } else {
             Button { complete(b, r) } label: {
-                Image(systemName: "checkmark").font(.headline).foregroundStyle(Color.words)
-                    .frame(width: 40, height: 34).background(Color.raised, in: RoundedRectangle(cornerRadius: 8)).frame(width: 48, height: 44).contentShape(Rectangle())
+                Image(systemName: "checkmark").font(.subheadline.bold()).foregroundStyle(Color.quiet)
+                    .frame(width: 36, height: 36).overlay(Circle().strokeBorder(Color.quiet, lineWidth: 2)).frame(width: 48, height: 44).contentShape(Rectangle())
             }
             .buttonStyle(.plain).accessibilityLabel("Виконати підхід \(j + 1)")
         }
@@ -549,8 +570,8 @@ struct Workout: View {
             } else if let b = a.current, let j = a.next {
                 HStack(spacing: 8) {
                     Button { complete(b, b.rows[j]) } label: { Label(nextLabel(a), systemImage: "checkmark").monospacedDigit() }
-                        .buttonStyle(MainButton()).accessibilityLabel("Виконати. " + nextLabel(a)).accessibilityIdentifier("complete")
-                    if let id = a.last { Undo(id: id) }
+                        .buttonStyle(MainButton(fill: .tick)).accessibilityLabel("Виконати. " + nextLabel(a)).accessibilityIdentifier("complete")
+                    if let id = a.last { Undo(id: id).buttonStyle(QuietButton(fill: false)) }
                 }
             } else if !a.plan.blocks.isEmpty {
                 Button("До підсумку") { finish = true }.buttonStyle(MainButton())
@@ -559,14 +580,13 @@ struct Workout: View {
         }
         .padding(.horizontal, 16).padding(.vertical, 10)
         .background(Color.base.ignoresSafeArea())
-        .overlay(alignment: .top) { Rectangle().fill(Color.line).frame(height: 1) }
     }
     var mini: some View {
         HStack(spacing: 10) {
             Button { player = true } label: {
                 HStack(spacing: 10) {
                     AsyncImage(url: music.artwork) { $0.resizable().scaledToFit() } placeholder: { Image(systemName: "music.note").frame(width: 40, height: 40).background(Color.raised) }
-                        .frame(width: 40, height: 40).clipShape(RoundedRectangle(cornerRadius: 4))
+                        .frame(width: 40, height: 40).clipShape(RoundedRectangle(cornerRadius: 10))
                     VStack(alignment: .leading, spacing: 0) {
                         Text(music.title.isEmpty ? "Музика" : music.title).font(.subheadline.weight(.semibold)).lineLimit(1)
                         Text(music.title.isEmpty ? "Вибрати плейлист" : music.artist).font(.subheadline).foregroundStyle(Color.quiet).lineLimit(1)
@@ -579,7 +599,7 @@ struct Workout: View {
     }
 }
 
-/// Відпочинок із кільцем, корекцією та наступною дією.
+/// Відпочинок на помаранчевій картці: великий відлік, корекція та наступна дія.
 struct Rest: View {
     @EnvironmentObject var s: Store
     let a: Session
@@ -588,23 +608,24 @@ struct Rest: View {
             let left = a.left(t.date)
             VStack(spacing: 10) {
                 HStack(alignment: .center, spacing: 12) {
-                    Text(clock(left)).digits(40).foregroundStyle(Color.accentInk).lineLimit(1).minimumScaleFactor(0.5).fixedSize().dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                    Text(clock(left)).digits(66).lineLimit(1).minimumScaleFactor(0.5).fixedSize().dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                         .accessibilityLabel("Відпочинок, залишилося " + clock(left)).accessibilityIdentifier("rest")
                     Spacer(minLength: 0)
                     VStack(alignment: .trailing, spacing: 0) {
                         Text("Далі " + (a.current?.ex.name ?? "")).font(.subheadline.bold()).lineLimit(2).multilineTextAlignment(.trailing)
-                        Text(nextLabel(a)).font(.subheadline).foregroundStyle(Color.quiet).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
+                        Text(nextLabel(a)).font(.subheadline.weight(.medium)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
                     }.dynamicTypeSize(...DynamicTypeSize.accessibility2)
                 }
-                Track(value: Double(left) / Double(max(1, total)), style: Color.brand, height: 6)
+                Track(value: Double(left) / Double(max(1, total)), style: Color.ink, height: 8, back: Color.ink.opacity(0.18))
                 HStack(spacing: 8) {
                     Button("−15 с") { s.change { $0.adjust(-15, now: .now) } }
                     Button("+30 с") { s.change { $0.adjust(30, now: .now) } }
                     Button("Пропустити") { s.change { $0.deadline = nil; $0.advance() } }.fixedSize()
-                    if let id = a.last { Undo(id: id) }
-                }.buttonStyle(QuietButton()).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
+                    if let id = a.last { Undo(id: id).fixedSize() }
+                }.buttonStyle(GlassButton(tint: .ink)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
                 if let i = closed { spare(i) }
             }
+            .foregroundStyle(Color.ink).padding(14).background(Color.brand, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
         }
     }
     var total: Int { a.plan.blocks.lazy.flatMap(\.rows).first { $0.id == a.last }?.rest ?? 300 }
@@ -618,7 +639,7 @@ struct Rest: View {
         let on = a.plan.blocks[i].working.allSatisfy(\.good)
         return Button { s.change { $0.confirm(i, good: !on) } } label: {
             Label("Техніка добра, запас 1–2 повтори", systemImage: on ? "checkmark.square.fill" : "square").frame(maxWidth: .infinity, alignment: .leading)
-        }.font(.subheadline).frame(minHeight: 44).accessibilityValue(on ? "Так" : "Ні")
+        }.font(.subheadline.weight(.semibold)).foregroundStyle(Color.ink).frame(minHeight: 44).accessibilityValue(on ? "Так" : "Ні")
     }
 }
 struct Undo: View {
@@ -626,7 +647,7 @@ struct Undo: View {
     let id: UUID
     var body: some View {
         Button { s.change { $0.undo(id) } } label: { Image(systemName: "arrow.uturn.backward").frame(width: 24) }
-            .buttonStyle(QuietButton(fill: false)).accessibilityLabel("Скасувати останній підхід").accessibilityIdentifier("undo")
+            .accessibilityLabel("Скасувати останній підхід").accessibilityIdentifier("undo")
     }
 }
 /// Хвилини кардіо. У журналі зберігаються секунди.
@@ -664,7 +685,7 @@ struct Order: View {
                         } label: {
                             HStack(spacing: 12) {
                                 Image(systemName: left == 0 ? (done > 0 ? "checkmark.circle.fill" : "minus.circle") : (done > 0 ? "circle.lefthalf.filled" : "circle")).foregroundStyle(Color.accentInk)
-                                Portrait(e: b.ex, size: 48)
+                                Portrait(e: b.ex, size: 56)
                                 VStack(alignment: .leading) {
                                     Text((b.group.isEmpty ? "" : b.group + " · ") + b.ex.name).foregroundStyle(Color.words)
                                     Text(left == 0 ? (done > 0 ? "Виконано" : "Пропущено") : "Виконано \(done) із \(b.rows.filter { !$0.skip }.count)").font(.subheadline).foregroundStyle(Color.quiet)
@@ -698,7 +719,7 @@ struct Ending: View {
     @Binding var finish: Bool
     @State private var discard = false
     func figure(_ name: String, _ value: String) -> some View {
-        VStack(alignment: .leading, spacing: 0) { Text(value).font(.title3.bold()).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6); Text(name).font(.subheadline).foregroundStyle(Color.quiet) }.accessibilityElement(children: .combine)
+        VStack(alignment: .leading, spacing: 0) { Text(value).digits(30).lineLimit(1).minimumScaleFactor(0.6); Text(name).font(.subheadline).foregroundStyle(Color.quiet) }.accessibilityElement(children: .combine)
     }
     var body: some View {
         NavigationStack {

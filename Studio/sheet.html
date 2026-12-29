@@ -1,4 +1,4 @@
-<!doctype html><meta charset="utf-8"><script type="module">
+<!doctype html><meta charset="utf-8"><script>onerror=(m,f,l,c)=>{fetch("/error.txt",{method:"POST",body:m+" "+f+":"+l+":"+c})}</script><script type="module">
 import{load}from'./rig.js';import{Stage}from'./render.js';import{read}from'./muscles.js';import*as S from'./scene.js';
 const q=new URLSearchParams(location.search),name=q.get('n')||'sheet',post=(n,b)=>fetch('/'+n,{method:'POST',body:b});
 try{
@@ -9,7 +9,7 @@ const out=new OffscreenCanvas(W*cols,Math.ceil(list.length*T.length/cols)*H),c=o
 for(const id of list){const e=cat.find(x=>x.id===id);if(!S.move(id)){log.push(id+' NO MOVE');k+=T.length;continue}
  try{const cam=S.camera(rig,id,W/H);if(q.get('yaw')){const d=Math.hypot(...cam.eye.map((v,i)=>v-cam.at[i])),y=+q.get('yaw')*Math.PI/180;cam.eye=[cam.at[0]+Math.sin(y)*d,cam.at[1]+.3,cam.at[2]+Math.cos(y)*d]}
  st.alb=st.texture(st.alb,map.size,map.albedo(S.heat(e)),true);
- for(const t of T){const s=S.build(rig,id,t);c.drawImage(st.draw(s.v,s.ix,cam,{samples:+(q.get('s')||20)}),k%cols*W,Math.floor(k/cols)*H);c.fillStyle='#d00';c.font='bold 15px sans-serif';c.fillText(id+' '+t,k%cols*W+6,Math.floor(k/cols)*H+17);k++;
+ for(const t of T){const s=S.build(rig,id,t);if(q.get('hand')){const h=rig[q.get('hand')].grip,yy=+(q.get('hy')||60)*Math.PI/180,pp=+(q.get('hp')||15)*Math.PI/180,D=+(q.get('hd')||.9);cam.at=h;cam.eye=[h[0]+Math.sin(yy)*Math.cos(pp)*D,h[1]+Math.sin(pp)*D,h[2]+Math.cos(yy)*Math.cos(pp)*D]}c.drawImage(st.draw(s.v,s.ix,cam,{samples:+(q.get('s')||20)}),k%cols*W,Math.floor(k/cols)*H);c.fillStyle='#d00';c.font='bold 15px sans-serif';c.fillText(id+' '+t,k%cols*W+6,Math.floor(k/cols)*H+17);k++;
   const m=Object.entries(rig.miss).filter(x=>x[1]>.012).map(x=>x[0]+' '+(x[1]*100).toFixed(1)+'cm').join(' ');let low=0,ln='';for(let i=0;i<s.n;i++)if(s.v[i*12+1]<low){low=s.v[i*12+1];ln=[s.v[i*12],s.v[i*12+2]].map(v=>v.toFixed(2)).join()}if(m||low<-.02||Number.isNaN(s.v[0]))log.push(`${id} t=${t} ${m}${low<-.02?` under floor ${(low*100).toFixed(1)}cm @${ln}`:''}`)}}catch(x){log.push(id+' '+(x.stack||x));k=Math.ceil(k/T.length)*T.length}}
 await post(name+'.png',await out.convertToBlob({type:'image/png'}));await post(name+'.txt',log.join('\n')||'clean');
 }catch(e){await post('error.txt',String(e.stack||e))}
