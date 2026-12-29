@@ -102,8 +102,8 @@ final class Flow: XCTestCase {
         tab(app, "Вправи")
         let chest = app.buttons["М’язи: Груди"]
         XCTAssertTrue(chest.waitForExistence(timeout: 5)); chest.tap()
-        XCTAssertTrue(text(app, "Жим лежачи зі штангою").waitForExistence(timeout: 5)); shot("19 Груди")
-        XCTAssertTrue(chest.isSelected)
+        XCTAssertTrue(chest.waitForExistence(timeout: 5)); XCTAssertTrue(chest.isSelected); sleep(1); shot("19 Груди")
+        reach(app, text(app, "Жим лежачи зі штангою")); shot("19а Вправи для грудей")
         tab(app, "Профіль")
         XCTAssertTrue(text(app, "Рівень 2").waitForExistence(timeout: 5)); XCTAssertTrue(text(app, "До рівня 3 ще 3 тренування").exists); shot("23 Профіль")
         reach(app, app.buttons["Калькулятор дисків"].firstMatch); app.buttons["Калькулятор дисків"].firstMatch.tap(); sleep(1); shot("24 Диски")

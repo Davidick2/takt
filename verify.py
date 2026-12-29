@@ -86,5 +86,5 @@ class Verification(unittest.TestCase):
    x=[int(s[i:i+2],16)/255 for i in [0,2,4]]
    return sum(c*(v/12.92 if v<=.04045 else ((v+.055)/1.055)**2.4) for c,v in zip([.2126,.7152,.0722],x))
   for a,b in [('F6F5FC','0C0A17'),('A9A5C4','191628'),('6BBCFF','191628'),('0C0A17','4FA8FF'),('57527A','F1EFF8'),('1257B8','FFFFFF'),('FFFFFF','2F6FEA'),('FFFFFF','D42F4C'),('FFFFFF','0B8157'),('FFFFFF','7A45EE'),('FFFFFF','C4480C'),('F6F5FC','1E4326'),('16132B','CFF0DA')]:
-   self.assertGreater((lum(a)+.05)/(lum(b)+.05),4.5)
+   self.assertGreater((max(lum(a),lum(b))+.05)/(min(lum(a),lum(b))+.05),4.5,a+" "+b)
 if __name__=="__main__":unittest.main(verbosity=2)
