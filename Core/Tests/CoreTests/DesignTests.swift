@@ -24,6 +24,23 @@ final class DesignTests: XCTestCase {
         e.motion = "Невідомий рух"; XCTAssertNil(e.clip)
         e.motion = ""; XCTAssertNil(e.clip)
     }
+    /// Давній запис отримує м’язи з чинного каталогу, власна вправа зберігає свої.
+    func testSavedExerciseTakesCurrentMuscles() throws {
+        var e = try XCTUnwrap(Exercise.all.first { $0.id == "back" })
+        let now = e.muscle
+        e.muscle = "Застаріле"; e.secondary = "Застаріле"
+        let restored = try JSONDecoder().decode(Exercise.self, from: JSONEncoder().encode(e))
+        XCTAssertEqual(restored, Exercise.all.first { $0.id == "back" }); XCTAssertEqual(restored.muscle, now)
+        e.id = UUID().uuidString
+        XCTAssertEqual(try JSONDecoder().decode(Exercise.self, from: JSONEncoder().encode(e)), e)
+    }
+    /// Допоміжних груп буває кілька, кожна має бути на схемі.
+    func testEverySecondaryMuscleIsShown() throws {
+        let lat = try XCTUnwrap(Exercise.all.first { $0.id == "lat" })
+        XCTAssertEqual(lat.work["Спина"], 3); XCTAssertEqual(lat.work["Біцепс"], 1)
+        let press = try XCTUnwrap(Exercise.all.first { $0.id == "bench" })
+        XCTAssertEqual(press.work["Плечі"], 1); XCTAssertEqual(press.work["Трицепс"], 1)
+    }
     func testWorkIsOnBody() {
         let known = Set(Contour.all.map(\.group))
         for e in Exercise.all { XCTAssertTrue(e.work.values.contains(3), e.id); for m in e.work.keys { XCTAssertTrue(known.contains(m), e.id + " " + m) } }
