@@ -57,6 +57,14 @@ struct Workout: View {
                 }
                 .scrollDismissesKeyboard(.interactively)
                 .onChange(of: a.index) { _, _ in if let id = a.current?.id { move(still) { proxy.scrollTo(id, anchor: .top) } } }
+                .onChange(of: a.current.flatMap { b in a.next.map { b.rows[$0].id } }) { _, row in
+                    guard let row else { return }
+                    // Після зміни нижньої панелі поточний підхід має лишатися на видноті.
+                    Task {
+                        try? await Task.sleep(for: .milliseconds(400))
+                        if field == nil { move(still) { proxy.scrollTo(row.uuidString) } }
+                    }
+                }
                 .onChange(of: field) { _, value in
                     guard let value else { return }
                     Task {

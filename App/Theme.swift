@@ -35,6 +35,9 @@ extension Color {
     static let plot = dynamic(0xA97BFF, 0x7A3FF2)
     /// М’яз, який у цій вправі чи занятті не працює.
     static let muscle = dynamic(0x9BA3AC, 0xB4BBC3)
+    /// Обличчя, руки та стопи на схемі м’язів і волосся, помітне на обох фонах.
+    static let skin = dynamic(0xE9ECEF, 0xD3D8DE)
+    static let hair = dynamic(0x6B737C, 0x5B636C)
 }
 /// Непрозорі панелі вгорі й унизу, спільні для всіх вкладок.
 @MainActor func chrome() {

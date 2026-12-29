@@ -44,7 +44,7 @@ final class Flow: XCTestCase {
         }
         XCTAssertTrue(text(app, "Минулого разу 70 × 6").exists); XCTAssertTrue(text(app, "Ціль 70 × 7").exists)
         let reps = app.textFields.matching(NSPredicate(format: "label == %@", "Повторення")).element(boundBy: 2)
-        reach(app, reps); reps.tap(); XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5)); sleep(1)
+        sleep(1); XCTAssertLessThanOrEqual(reps.frame.maxY, complete.frame.minY, "Поточний підхід видно над нижньою кнопкою"); reps.tap(); XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5)); sleep(1)
         XCTAssertTrue(reps.isHittable, "Клавіатура не закриває активний рядок"); shot("03 Клавіатура")
         reps.typeText("6"); XCTAssertEqual(reps.value as? String, "6")
         app.buttons["Готово"].firstMatch.tap()
@@ -108,7 +108,7 @@ final class Flow: XCTestCase {
         app.buttons["Частина тіла, усі"].tap()
         let chest = app.buttons["М’язи: Груди"]
         XCTAssertTrue(chest.waitForExistence(timeout: 5)); shot("19 Частини тіла"); chest.tap()
-        XCTAssertTrue(app.buttons["Частина тіла, Груди"].waitForExistence(timeout: 5)); sleep(1)
+        XCTAssertTrue(app.buttons["Частина тіла, Груди"].waitForExistence(timeout: 5), "Дотик вибрав саме ту групу, яку натиснуто"); sleep(1)
         reach(app, text(app, "Жим лежачи зі штангою")); shot("19а Вправи для грудей")
         tab(app, "Профіль")
         XCTAssertTrue(text(app, "Рівень 2").waitForExistence(timeout: 5)); XCTAssertTrue(text(app, "До рівня 3 ще 3 тренування").exists); shot("23 Профіль")

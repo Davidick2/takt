@@ -16,8 +16,8 @@ struct Anatomy: View {
     let back: Bool
     let paint: Paint
     var rest = Color.muscle
-    var skin = Color(red: 0.93, green: 0.94, blue: 0.95)
-    var hair = Color(red: 0.22, green: 0.24, blue: 0.27)
+    var skin = Color.skin
+    var hair = Color.hair
 
     /// Працюють лише названі групи, яскравість залежить від кількості підходів.
     init(groups: [String: Int], back: Bool = false, on: Color = .strain, off: Color = .muscle, skin: Color? = nil) {

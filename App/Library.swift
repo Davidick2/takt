@@ -115,10 +115,12 @@ struct Library: View {
                     if m == "Кардіо" { Image(systemName: "heart.fill").font(.largeTitle).foregroundStyle(Color.strain) }
                     else { Anatomy(groups: [m: 1], back: Anatomy.rear.contains(m)).frame(width: 150, height: 300).offset(y: (0.5 - Anatomy.center(m)) * 300) }
                 }
+                // Обрізана частина фігури невидима, але без цього ловила дотики сусідніх кнопок.
+                .allowsHitTesting(false)
                 .frame(width: 100, height: 100).clipShape(RoundedRectangle(cornerRadius: 16))
                 .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(on ? Color.brand : Color.line, lineWidth: on ? 3 : 1))
                 Text(m).font(.subheadline.weight(on ? .bold : .regular)).multilineTextAlignment(.center).lineLimit(2, reservesSpace: true).minimumScaleFactor(0.8)
-            }
+            }.contentShape(Rectangle())
         }
         .buttonStyle(.plain).accessibilityLabel("М’язи: " + m).accessibilityAddTraits(on ? .isSelected : [])
     }

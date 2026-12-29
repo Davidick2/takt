@@ -46,11 +46,21 @@ ids = ids[:1] if size == "regular" else ids[1:] if size == "small" else ids
 print(*dict.fromkeys(i for i in ids if i))' "${PHONE:-both}")
   fi
   dest=()
-  for id in "$@"; do dest+=(-destination "platform=iOS Simulator,id=$id"); xcrun simctl bootstatus "$id" -b >/dev/null; done
+  for id in "$@"; do dest+=(-destination "platform=iOS Simulator,id=$id"); done
   for t in ${ONLY:-}; do dest+=("-only-testing:$t"); done
-  rm -rf dist/Takt.xcresult
-  code=0
-  xcodebuild -quiet -project Takt.xcodeproj -scheme Takt "${dest[@]}" -derivedDataPath .build/sim -resultBundlePath dist/Takt.xcresult CODE_SIGNING_ALLOWED=NO test || code=$?
+  build=(xcodebuild -quiet -project Takt.xcodeproj -scheme Takt "${dest[@]}" -derivedDataPath .build/sim CODE_SIGNING_ALLOWED=NO)
+  "${build[@]}" build-for-testing
+  # Симулятор стартує після компіляції, щоб вони не змагалися за процесор.
+  for id in "$@"; do xcrun simctl bootstatus "$id" -b >/dev/null; done
+  # Повтор лише тоді, коли симулятор не запустив жодного тесту. Невдалий тест не повторюється.
+  for try in 1 2; do
+    rm -rf dist/Takt.xcresult
+    code=0
+    "${build[@]}" -resultBundlePath dist/Takt.xcresult test-without-building 2>&1 | tee dist/ui.log || code=$?
+    if [ "$code" -eq 0 ] || ! grep -q 'failed to initialize for UI testing' dist/ui.log; then break; fi
+    echo "Симулятор не запустив тести, спроба $try"
+    for id in "$@"; do xcrun simctl shutdown "$id" || true; xcrun simctl bootstatus "$id" -b >/dev/null; done
+  done
   # З -quiet причина невдалого тесту не потрапляє в журнал, тому вона береться з результату.
   if [ "$code" -ne 0 ] && [ -d dist/Takt.xcresult ]; then
     xcrun xcresulttool get test-results summary --path dist/Takt.xcresult | python3 -c '
