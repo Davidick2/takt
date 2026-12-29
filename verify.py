@@ -15,7 +15,8 @@ class Verification(unittest.TestCase):
   self.assertEqual(len(ex),len(catalog))
   for r in catalog:
    self.assertEqual(len(r),11)
-   self.assertTrue(all(r))
+   # Ізольована вправа може не мати допоміжних м'язів, решта полів обов'язкова.
+   self.assertTrue(all(r[:5]+r[6:]),r[0])
    self.assertIn(r[-1],"load sides time cardio pair extra body".split())
   for q in ["жим лежачи","bench press","press banca"]:
    self.assertIn(q," ".join(ex["bench"]).lower())
