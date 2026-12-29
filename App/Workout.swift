@@ -270,15 +270,11 @@ struct Workout: View {
                     }
                 }
                 if let proposed, !same {
-                    Button("Спробувати " + proposed.result(b.ex.mode), systemImage: "arrow.up.right"){ accept(b, advice ?? []) }.buttonStyle(QuietButton(soft: true))
+                    Button("Спробувати " + proposed.result(b.ex.mode), systemImage: "arrow.up.right") { accept(b, advice ?? []) }.buttonStyle(QuietButton(soft: true))
                     Text("Минулого разу всі підходи були на верхній межі із запасом.").font(.subheadline)
                 }
             }
             .monospacedDigit()
-                }
-            }
-            .monospacedDigit()
-            .panel()
         }
     }
     @ViewBuilder func big(_ r: Row, _ m: Mode) -> some View {

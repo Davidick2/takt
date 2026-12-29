@@ -36,7 +36,7 @@ struct Profile: View {
                 ForEach(Array(zip(Self.medals, Self.ranks)), id: \.0) { m, tier in
                     let on = m <= s.db.history.count
                     VStack(spacing: 4) {
-                        Badge(tier: on ? tier : .none, number: "\(m)").frame(width: 96, height: 78).opacity(on ? 1 : 0.55)
+                        Badge(tier: on ? tier : Tier.none, number: "\(m)").frame(width: 96, height: 78).opacity(on ? 1 : 0.55)
                         Text(on ? "отримано" : "ще \(m - s.db.history.count)").font(.caption.weight(.semibold)).foregroundStyle(Color.quiet)
                     }
                     .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
@@ -87,13 +87,13 @@ struct Profile: View {
         }
     }
     var muscles: some View {
-        let tiers = s.db.muscleSets.mapValues { Tier(sets: $0) }, best = tiers.values.max() ?? .none
+        let tiers = s.db.muscleSets.mapValues { Tier(sets: $0) }, best = tiers.values.max() ?? Tier.none
         return HStack(spacing: 14) {
             HStack(spacing: 2) { Anatomy(tiers: tiers).frame(width: 62, height: 124); Anatomy(tiers: tiers, back: true).frame(width: 62, height: 124) }
                 .padding(8).background(Color.stage, in: RoundedRectangle(cornerRadius: 18))
             VStack(alignment: .leading, spacing: 4) {
                 Text("Мої м’язи").font(.title3.weight(.heavy))
-                Text(best == .none ? "Кожна група отримає ступінь після першого підходу." : "Найвищий ступінь: " + best.title.lowercased()).font(.subheadline).foregroundStyle(Color.quiet)
+                Text(best == Tier.none ? "Кожна група отримає ступінь після першого підходу." : "Найвищий ступінь: " + best.title.lowercased()).font(.subheadline).foregroundStyle(Color.quiet)
             }
         }.padding(.vertical, 4).accessibilityElement(children: .combine)
     }
