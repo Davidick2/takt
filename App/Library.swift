@@ -371,13 +371,11 @@ struct ExercisePage: View {
         if rows.isEmpty { Text("Рекорди з’являться після першого виконання цієї вправи.").foregroundStyle(Color.quiet).plainRow() }
         else {
             heading("Особисті рекорди")
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 12, alignment: .top)], spacing: 12) {
-                ForEach(top(past, rows), id: \.0) { r in
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text(r.1).digits(32).lineLimit(1).minimumScaleFactor(0.5)
-                        Text(r.0).font(.subheadline.weight(.medium)).foregroundStyle(Color.quiet).lineLimit(2, reservesSpace: true)
-                    }.slab(16).accessibilityElement(children: .combine)
-                }
+            Tiles(items: top(past, rows), columns: 2) { r in
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(r.1).digits(32).lineLimit(1).minimumScaleFactor(0.5)
+                    Text(r.0).font(.subheadline.weight(.medium)).foregroundStyle(Color.quiet).lineLimit(2, reservesSpace: true)
+                }.slab(16).accessibilityElement(children: .combine)
             }.plainRow()
         }
     }

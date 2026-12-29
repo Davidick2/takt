@@ -87,14 +87,12 @@ struct Entry: View {
                 if size.isAccessibilitySize {
                     ForEach(a.plan.blocks) { b in Text(b.ex.name + " " + (b.best.map { best($0, b.ex.mode) } ?? "—")).font(.subheadline) }
                 } else {
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8, alignment: .top), count: 4), spacing: 10) {
-                        ForEach(a.plan.blocks) { b in
+                    Tiles(items: a.plan.blocks, columns: 4, gap: 8) { b in
                             VStack(spacing: 4) {
                                 Pose(e: b.ex).padding(5).frame(maxWidth: .infinity).aspectRatio(1, contentMode: .fit).background(Color.stage, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
                                 Text(b.best?.result(b.ex.mode) ?? "—").font(.footnote.weight(.bold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
                             }
                             .accessibilityElement(children: .ignore).accessibilityLabel(b.ex.name + ", " + (b.best.map { best($0, b.ex.mode) } ?? "немає підходів"))
-                        }
                     }
                 }
             }

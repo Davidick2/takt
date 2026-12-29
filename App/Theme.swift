@@ -218,6 +218,27 @@ func shifted(_ date: Date, _ n: Int) -> Date { calendar.date(byAdding: .day, val
 func weekday(_ d: Date) -> Int { (calendar.component(.weekday, from: d) + 5) % 7 + 1 }
 /// Ціле число з розділеними тисячами, наприклад «12 480».
 func grouped(_ n: Double) -> String { n.rounded().formatted(.number.precision(.fractionLength(0)).locale(Locale(identifier: "uk_UA"))) }
+/// Плитки рівними рядами. У рядку List замість LazyVGrid: та сітка підвішувала екран на iPhone 17.
+struct Tiles<Item, Cell: View>: View {
+    @Environment(\.dynamicTypeSize) private var size
+    let items: [Item]
+    let columns: Int
+    var gap: CGFloat = 12
+    @ViewBuilder let cell: (Item) -> Cell
+    var body: some View {
+        let n = size.isAccessibilitySize ? 1 : columns
+        VStack(spacing: gap) {
+            ForEach(Array(stride(from: 0, to: items.count, by: n)), id: \.self) { i in
+                HStack(alignment: .top, spacing: gap) {
+                    ForEach(Array(i..<(i + n)), id: \.self) { j in
+                        if j < items.count { cell(items[j]).frame(maxWidth: .infinity) }
+                        else { Color.clear.frame(maxWidth: .infinity).frame(height: 0).accessibilityHidden(true) }
+                    }
+                }
+            }
+        }
+    }
+}
 /// Нерозривні пропуски, щоб число не відривалося від свого слова.
 func solid(_ s: String) -> String { s.replacingOccurrences(of: " ", with: "\u{00A0}") }
 func signed(_ n: Double) -> String { (n > 0 ? "+" : (n < 0 ? "−" : "±")) + ua(abs(n)) }
