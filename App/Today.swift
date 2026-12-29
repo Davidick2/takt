@@ -9,6 +9,7 @@ struct Today: View {
     @State private var archived = false
     @State private var warm = 0
     @State private var edit: Plan?
+    @State private var open: Plan?
     @State private var remove: Plan?
 
     var plans: [Plan] { s.db.plans.filter { !$0.archived } }
@@ -30,22 +31,23 @@ struct Today: View {
     }
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 16) {
                 week
                 if let a = s.db.active { resume(a) }
                 else if let next { upcoming(next.plan, next.date) }
                 if s.db.welcome && s.db.plans.isEmpty { welcome }
-                if !s.db.history.isEmpty { tiles }
-                Button("Порожнє тренування", systemImage: "plus") { s.start(Plan("Вільне тренування")) }
-                    .buttonStyle(QuietButton()).disabled(s.db.active != nil)
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("Швидкий старт").font(.headline).accessibilityAddTraits(.isHeader)
+                    Button("Почати порожнє тренування") { s.start(Plan("Вільне тренування")) }.buttonStyle(QuietButton()).disabled(s.db.active != nil)
+                }.padding(.top, 4)
                 templates
             }
             .padding(.horizontal, 16).padding(.top, 4).padding(.bottom, 24)
         }
-        .safeAreaInset(edge: .top, spacing: 0) { Status().background(Color.base.ignoresSafeArea()) }
         .background(Color.base.ignoresSafeArea()).foregroundStyle(Color.words)
-        .navigationTitle("Сьогодні").toolbar(.hidden, for: .navigationBar)
+        .navigationTitle("Сьогодні")
         .sheet(item: $edit) { p in NavigationStack { Editor(plan: p) } }
+        .sheet(item: $open) { p in Sketch(plan: p) }
         .confirmationDialog("Видалити шаблон?", isPresented: Binding(get: { remove != nil }, set: { if !$0 { remove = nil } }), titleVisibility: .visible, presenting: remove) { p in
             Button("Видалити «\(p.title)»", role: .destructive) { s.db.plans.removeAll { $0.id == p.id } }
         } message: { _ in Text("Виконані тренування залишаться в історії.") }
@@ -57,103 +59,85 @@ struct Today: View {
         let done = dates.filter { completed.contains(day($0)) }.count
         let planned = Set(plans.map(\.day)).subtracting([0]).count
         let goal = s.db.goal > 0 ? s.db.goal : planned
-        return HStack(spacing: 6) {
+        let from = shifted(.now, -7), volume = s.db.history.filter { $0.start >= from }.reduce(0) { $0 + $1.volume }
+        return VStack(spacing: 8) {
             HStack(spacing: 0) { ForEach(0..<7, id: \.self) { i in cell(dates[i], i + 1) } }
-            Rectangle().fill(Color.line).frame(width: 1, height: 44)
-            VStack(spacing: 5) {
-                Mark(progress: goal > 0 ? Double(done) / Double(goal) : (done > 0 ? 1 : 0), color: .record)
-                Text(goal > 0 ? "\(done) із \(goal)" : "\(done)").font(.caption.weight(.semibold)).monospacedDigit().lineLimit(1)
+            Flow(spacing: 6) {
+                Mark(progress: goal > 0 ? Double(done) / Double(goal) : (done > 0 ? 1 : 0)).scaleEffect(0.7).frame(width: 22, height: 18)
+                Text(goal > 0 ? "Цього тижня \(done) із \(goal)" : "Цього тижня \(done)")
+                Spacer(minLength: 0)
+                if volume > 0 { Text(grouped(volume) + " кг за 7 днів") }
             }
-            .frame(width: 48)
-            .dynamicTypeSize(...DynamicTypeSize.xxLarge)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(goal > 0 ? "Цього тижня \(done) із \(goal)" : "Цього тижня \(done)")
+            .font(.footnote).foregroundStyle(Color.quiet).monospacedDigit().padding(.horizontal, 8)
         }
         .padding(.vertical, 10).padding(.horizontal, 6)
-        .plate(Color.panel, radius: 20)
+        .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(Color.line, lineWidth: 1))
     }
-    /// День тижня: сьогодні обведено, виконаний золотий із галочкою, запланований має крапку кольору заняття.
+    /// День тижня: сьогодні обведено, виконаний залито синім, запланований має крапку.
     func cell(_ d: Date, _ n: Int) -> some View {
-        let key = day(d), finished = completed.contains(key), plan = plans.first { $0.day == n }
-        let today = calendar.isDateInToday(d)
+        let finished = completed.contains(day(d)), planned = plans.contains { $0.day == n }, today = calendar.isDateInToday(d)
         return VStack(spacing: 3) {
-            Text(shortDays[n - 1]).font(.caption.weight(.medium)).foregroundStyle(Color.quiet)
-            Text(label(d, "d")).font(.body.weight(today || finished ? .heavy : .medium)).monospacedDigit()
-                .foregroundStyle(finished ? Color.ink : (today ? Color.words : Color.quiet))
+            Text(shortDays[n - 1]).font(.caption).foregroundStyle(Color.quiet)
+            Text(label(d, "d")).font(.body.weight(today || finished ? .bold : .regular)).monospacedDigit()
+                .foregroundStyle(finished ? Color.white : (today ? Color.words : Color.quiet))
                 .frame(width: 34, height: 34)
-                .background { if finished { Circle().fill(LinearGradient.sun) } }
-                .overlay(Circle().stroke(today ? Color.words : .clear, lineWidth: 2))
-            ZStack {
-                if finished { Image(systemName: "checkmark").font(.caption2.weight(.black)).foregroundStyle(Color.record) }
-                else if let plan { Circle().fill(Hue.of(plan).text).frame(width: 6, height: 6) }
-            }.frame(height: 10)
+                .background { if finished { Circle().fill(Color.action) } }
+                .overlay(Circle().stroke(today ? Color.accentInk : .clear, lineWidth: 2))
+            Circle().fill(planned && !finished ? Color.accentInk : .clear).frame(width: 5, height: 5)
         }
         .frame(maxWidth: .infinity)
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(label(d, "EEEE d MMMM") + (today ? ", сьогодні" : "") + (finished ? ", виконано" : (plan != nil ? ", заплановано" : "")))
-    }
-    var tiles: some View {
-        let from = shifted(.now, -7)
-        let volume = s.db.history.filter { $0.start >= from }.reduce(0) { $0 + $1.volume }
-        return Flow(spacing: 12) {
-            Tile(title: "Тренувань", value: "\(s.db.history.count)")
-            Tile(title: "Обсяг за 7 днів", value: grouped(volume), unit: "кг")
-        }
+        .accessibilityLabel(label(d, "EEEE d MMMM") + (today ? ", сьогодні" : "") + (finished ? ", виконано" : (planned ? ", заплановано" : "")))
     }
     func resume(_ a: Session) -> some View {
-        let hue = Hue.of(a.original)
-        return VStack(alignment: .leading, spacing: 8) {
-            VStack(alignment: .leading, spacing: 8) {
-                Text("Незавершене тренування").font(.subheadline.bold())
-                Text(a.current?.ex.name ?? a.plan.title).font(.title.weight(.black)).fixedSize(horizontal: false, vertical: true)
-                Text(nextLabel(a)).font(.headline).monospacedDigit()
-            }.padding(.trailing, size.isAccessibilitySize ? 0 : 124).frame(minHeight: 120, alignment: .top)
-            Button("Продовжити") { s.show = true }.buttonStyle(MainButton(white: true)).padding(.top, 4)
-        }
-        .background(alignment: .topTrailing) { if let e = a.current?.ex, !size.isAccessibilitySize { Pose(e: e).frame(width: 140, height: 140).offset(x: 10, y: -8).accessibilityHidden(true) } }
-        .hero(hue.paint).environment(\.hue, hue)
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Незавершене тренування").font(.subheadline).foregroundStyle(Color.quiet)
+                    Text(a.current?.ex.name ?? a.plan.title).font(.title3.bold()).fixedSize(horizontal: false, vertical: true)
+                    Text(nextLabel(a)).font(.subheadline).foregroundStyle(Color.quiet).monospacedDigit()
+                }
+                Spacer(minLength: 0)
+                if let e = a.current?.ex, !size.isAccessibilitySize { Pose(e: e).frame(width: 92, height: 92).accessibilityHidden(true) }
+            }
+            Button("Продовжити") { s.show = true }.buttonStyle(MainButton())
+        }.outline()
     }
     func upcoming(_ p: Plan, _ d: Date) -> some View {
         let today = calendar.isDateInToday(d)
         let strength = p.blocks.filter { $0.ex.mode != .cardio }.count
         let walk = p.blocks.filter { $0.ex.mode == .cardio }.flatMap(\.rows).compactMap { Int($0.reps) }.reduce(0, +) / 60
         let times = s.db.history.filter { $0.original.id == p.id }.map { $0.elapsed(.now) }.filter { $0 > 0 }.sorted()
-        let hue = Hue.of(p), muscles = Dictionary(p.blocks.filter { $0.ex.mode != .cardio }.map { ($0.ex.muscle, $0.rows.count) }, uniquingKeysWith: +)
-        return VStack(alignment: .leading, spacing: 12) {
-            VStack(alignment: .leading, spacing: 5) {
-                Text(today ? (p.day > 0 ? weekdays[p.day] : "Сьогодні") : "Наступне заняття " + label(d, "EEEE, d MMMM")).font(.subheadline.bold())
-                Text(p.title).font(.largeTitle.weight(.black)).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
-                Text(summary(strength, p.count, walk)).font(.subheadline.weight(.semibold)).monospacedDigit()
-                if times.count >= 3 { Text("Зазвичай триває " + duration(times[times.count / 2])).font(.subheadline) }
-                if !p.level.isEmpty || !p.note.isEmpty { Text([p.level, p.note].filter { !$0.isEmpty }.joined(separator: " · ")).font(.subheadline) }
-            }.padding(.trailing, size.isAccessibilitySize ? 0 : 112)
-            Button { edit = p } label: {
-                HStack(spacing: -9) {
-                    ForEach(p.blocks.prefix(4)) { b in
-                        Pose(e: b.ex).padding(3).frame(width: 52, height: 52).background(hue.deep, in: Circle()).clipShape(Circle())
-                            .overlay(Circle().strokeBorder(.white.opacity(0.5), lineWidth: 1.5)).accessibilityHidden(true)
-                    }
-                    if p.blocks.count > 4 { Text("+\(p.blocks.count - 4)").font(.headline.weight(.heavy)).monospacedDigit().padding(.leading, 18) }
-                }.frame(minHeight: 52).contentShape(Rectangle())
-            }.buttonStyle(.plain).accessibilityLabel("Вправи: " + p.blocks.map(\.ex.name).joined(separator: ", ")).accessibilityHint("Відкриває редактор")
-            Button { s.start(p, warm: warm * 60); warm = 0 } label: {
-                Label(warm > 0 ? "Почати з розминки \(warm) хв" : (today ? "Почати" : "Провести сьогодні"), systemImage: "play.fill")
-            }.buttonStyle(MainButton(white: true)).accessibilityIdentifier("start")
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .top, spacing: 8) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(today ? "Сьогодні за планом" : "Далі, " + label(d, "EEEE, d MMMM")).font(.subheadline).foregroundStyle(Color.quiet)
+                    Text(p.title).font(.title2.bold()).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
+                    Text(summary(strength, p.count, walk)).font(.subheadline).foregroundStyle(Color.quiet).monospacedDigit()
+                }
+                Spacer(minLength: 0)
+                actions(p)
+            }
+            if !p.level.isEmpty || !p.note.isEmpty { Text([p.level, p.note].filter { !$0.isEmpty }.joined(separator: " · ")).font(.subheadline) }
+            if !size.isAccessibilitySize {
+                Button { open = p } label: {
+                    HStack(spacing: 2) {
+                        ForEach(p.blocks.prefix(5)) { b in Pose(e: b.ex).frame(maxWidth: .infinity).frame(height: 58).accessibilityHidden(true) }
+                        if p.blocks.count > 5 { Text("+\(p.blocks.count - 5)").font(.subheadline.weight(.semibold)).foregroundStyle(Color.accentInk).monospacedDigit().frame(width: 36) }
+                    }.contentShape(Rectangle())
+                }.buttonStyle(.plain).accessibilityLabel("Вправи: " + p.blocks.map(\.ex.name).joined(separator: ", ")).accessibilityHint("Відкриває перегляд дня")
+            }
+            Button(warm > 0 ? "Почати з розминки \(warm) хв" : (today ? "Почати" : "Провести сьогодні")) { s.start(p, warm: warm * 60); warm = 0 }
+                .buttonStyle(MainButton()).accessibilityIdentifier("start")
             Menu {
                 Button("Без розминки") { warm = 0 }
                 ForEach([5, 8, 10, 15], id: \.self) { n in Button("\(n) хв") { warm = n } }
             } label: {
-                Label(warm == 0 ? "Додати загальну розминку" : "Загальна розминка \(warm) хв", systemImage: "timer").font(.subheadline.weight(.semibold))
-                    .frame(maxWidth: .infinity, minHeight: 44).background(Color.black.opacity(0.24), in: RoundedRectangle(cornerRadius: 12)).foregroundStyle(.white)
+                Text(warm == 0 ? "Додати загальну розминку" : "Загальна розминка \(warm) хв").font(.subheadline.weight(.semibold)).foregroundStyle(Color.accentInk).frame(maxWidth: .infinity, minHeight: 44).contentShape(Rectangle())
             }
-        }
-        .background(alignment: .topTrailing) {
-            if !size.isAccessibilitySize {
-                Anatomy(groups: muscles, back: Anatomy.turned(muscles), on: .white, off: .white.opacity(0.26), skin: .white.opacity(0.24)).frame(width: 146, height: 292).offset(x: 14, y: -6)
-            }
-        }
-        .hero(hue.paint).environment(\.hue, hue)
+            if times.count >= 3 { Label("Зазвичай триває " + duration(times[times.count / 2]), systemImage: "clock.fill").font(.subheadline).foregroundStyle(Color.quiet) }
+        }.outline()
     }
     func summary(_ strength: Int, _ count: Int, _ walk: Int) -> String {
         var parts = [plural(strength, "силова вправа", "силові вправи", "силових вправ"), sets(count)]
@@ -167,111 +151,93 @@ struct Today: View {
                     if let e = Exercise.all.first(where: { $0.id == id }) { Pose(e: e).frame(maxWidth: .infinity).frame(height: 104) }
                 }
             }.accessibilityHidden(true)
-            Text("З чого почнемо?").font(.largeTitle.weight(.black))
-            Button("Додати мої 3 дні") { s.setup = true }.buttonStyle(MainButton(white: true))
-            Button("Почати з нуля") { s.db.welcome = false; edit = Plan("Новий день") }.buttonStyle(QuietButton(soft: true))
-            Button("Імпортувати Strong") { s.importFile = true }.buttonStyle(QuietButton(soft: true))
-            Text("Усе це є й пізніше у вкладці «Профіль».").font(.subheadline)
-        }
-        .hero(Hue.violet.paint).environment(\.hue, .violet)
+            Text("З чого почнемо?").font(.title2.bold())
+            Button("Додати мої 3 дні") { s.setup = true }.buttonStyle(MainButton())
+            Button("Почати з нуля") { s.db.welcome = false; edit = Plan("Новий день") }.buttonStyle(QuietButton())
+            Button("Імпортувати Strong") { s.importFile = true }.buttonStyle(QuietButton())
+            Text("Усе це є й пізніше в налаштуваннях профілю.").font(.subheadline).foregroundStyle(Color.quiet)
+        }.outline()
     }
     var templates: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("Мої шаблони").font(.title2.weight(.heavy)).padding(.top, 8).accessibilityAddTraits(.isHeader)
-            if s.db.plans.count > 3 {
-                TextField("Знайти шаблон або вправу", text: $search).padding(.horizontal, 14).frame(minHeight: 44).plate(Color.panel, radius: 14)
-            }
-            if !folders.isEmpty {
-                HStack {
-                    Text("Папка").foregroundStyle(Color.quiet)
-                    Picker("Папка", selection: $folder) {
-                        Text("Усі").tag("")
-                        ForEach(folders, id: \.self) { Text($0).tag($0) }
-                    }
-                }.frame(minHeight: 44)
-            }
-            if s.db.plans.contains(where: \.archived) || archived { Toggle("Показати архів", isOn: $archived) }
-            if shown.isEmpty {
-                Text(s.db.plans.isEmpty ? "Шаблонів ще немає." : "Нічого не знайдено.").foregroundStyle(Color.quiet)
-            }
-            ForEach(shown) { p in row(p) }
+        let hidden = s.db.plans.contains(where: \.archived) || archived
+        return VStack(alignment: .leading, spacing: 12) {
             Flow(spacing: 8) {
-                Button("Створити шаблон") { edit = Plan("Новий день") }
-                NavigationLink("Конструктор програм") { Builder() }
-            }.buttonStyle(QuietButton()).lineLimit(1).minimumScaleFactor(0.75)
-        }
+                Text("Шаблони").font(.title2.bold()).accessibilityAddTraits(.isHeader)
+                Spacer(minLength: 0)
+                Button { edit = Plan("Новий день") } label: { Label("Шаблон", systemImage: "plus") }.buttonStyle(ChipButton()).accessibilityLabel("Створити шаблон")
+                NavigationLink { Builder() } label: { Image(systemName: "wand.and.stars") }.buttonStyle(ChipButton()).accessibilityLabel("Конструктор програм")
+                if !folders.isEmpty || hidden {
+                    Menu {
+                        if !folders.isEmpty { Picker("Папка", selection: $folder) { Text("Усі папки").tag(""); ForEach(folders, id: \.self) { Text($0).tag($0) } } }
+                        if hidden { Toggle("Показати архів", isOn: $archived) }
+                    } label: { Image(systemName: "folder").chip() }.accessibilityLabel("Папки й архів")
+                }
+            }
+            if s.db.plans.count > 3 {
+                TextField("Знайти шаблон або вправу", text: $search).padding(.horizontal, 14).frame(minHeight: 44).background(Color.raised, in: RoundedRectangle(cornerRadius: 10))
+            }
+            Text((archived ? "Архів" : (folder.isEmpty ? "Мої шаблони" : folder)) + " (\(shown.count))").font(.headline)
+            if shown.isEmpty { Text(s.db.plans.isEmpty ? "Шаблонів ще немає." : "Нічого не знайдено.").foregroundStyle(Color.quiet) }
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: size.isAccessibilitySize ? 1 : 2), spacing: 12) { ForEach(shown) { p in tile(p) } }
+        }.padding(.top, 4)
     }
-    func row(_ p: Plan) -> some View {
+    /// Картка шаблону: назва, перелік вправ і коли виконано востаннє.
+    func tile(_ p: Plan) -> some View {
         let last = s.db.history.filter { $0.original.id == p.id }.max { $0.start < $1.start }
-        let hue = Hue.of(p), busy = p.archived || s.db.active != nil
-        return VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 8) {
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(p.title).font(.headline.weight(.heavy)).accessibilityAddTraits(.isHeader)
-                    Text((p.day > 0 ? weekdays[p.day] + " · " : "") + (last.map { "востаннє " + $0.stamp("d MMMM") } ?? "ще не виконано")).font(.subheadline.weight(.medium))
-                }
-                Spacer(minLength: 0)
-                Menu {
-                    if !p.archived { Button("Почати", systemImage: "play") { s.start(p) }.disabled(s.db.active != nil) }
-                    Button("Редагувати", systemImage: "pencil") { edit = p }
-                    Button("Дублювати", systemImage: "plus.square.on.square") { var c = p.copy(); c.title += " · копія"; edit = c }
-                    Button(p.archived ? "Повернути з архіву" : "В архів", systemImage: "archivebox") {
-                        if let i = s.db.plans.firstIndex(where: { $0.id == p.id }) { s.db.plans[i].archived.toggle() }
-                    }
-                    Button("Видалити", systemImage: "trash", role: .destructive) { remove = p }
-                } label: { Image(systemName: "ellipsis").font(.headline).foregroundStyle(.white).frame(width: 44, height: 44).contentShape(Rectangle()) }
-                    .accessibilityLabel("Дії з шаблоном " + p.title)
-            }
-            .foregroundStyle(.white).padding(.leading, 14).padding(.trailing, 4).padding(.vertical, 6)
-            .background(LinearGradient(colors: [hue.fill, hue.deep], startPoint: .leading, endPoint: .trailing))
-            VStack(alignment: .leading, spacing: 8) {
-                ForEach(p.blocks.prefix(3)) { b in
-                    HStack(spacing: 12) {
-                        Portrait(e: b.ex, size: 48)
-                        VStack(alignment: .leading, spacing: 0) {
-                            Text(b.ex.name).font(.subheadline.weight(.bold)).multilineTextAlignment(.leading)
-                            Text(b.ex.mode == .cardio ? b.ex.muscle : sets(b.rows.filter { $0.kind != "W" }.count)).font(.subheadline).foregroundStyle(Color.quiet)
-                        }
-                        Spacer(minLength: 0)
-                    }.accessibilityElement(children: .combine)
-                }
-                HStack {
-                    if p.blocks.count > 3 { Text("і ще \(p.blocks.count - 3)").font(.subheadline.weight(.medium)).foregroundStyle(Color.quiet) }
-                    Spacer(minLength: 8)
-                    Button(busy ? "Відкрити" : "Почати") { if busy { edit = p } else { s.start(p) } }.buttonStyle(MainButton(small: true))
-                        .accessibilityLabel((busy ? "Відкрити " : "Почати ") + p.title)
-                }
-            }.padding(.horizontal, 14).padding(.vertical, 12)
+        return Button { open = p } label: {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(p.title).font(.headline).lineLimit(2, reservesSpace: true).padding(.trailing, 44)
+                Text(p.blocks.map(\.ex.name).joined(separator: ", ")).font(.subheadline).foregroundStyle(Color.quiet).lineLimit(4, reservesSpace: true)
+                Label { Text(last.map { ago($0.start) } ?? (p.day > 0 ? weekdays[p.day].lowercased() : "ще не було")).italic() } icon: { Image(systemName: "clock.fill") }
+                    .font(.subheadline).foregroundStyle(Color.quiet).lineLimit(1).minimumScaleFactor(0.8)
+            }.multilineTextAlignment(.leading).outline(14)
         }
-        .background(Color.panel).clipShape(RoundedRectangle(cornerRadius: 20))
-        .overlay(RoundedRectangle(cornerRadius: 20).strokeBorder(Color.line, lineWidth: 1))
+        .buttonStyle(.plain).accessibilityLabel(p.title + ", " + plural(p.blocks.count, "вправа", "вправи", "вправ")).accessibilityHint("Відкриває перегляд дня")
+        .overlay(alignment: .topTrailing) { actions(p).padding(.top, 6).padding(.trailing, 10) }
+    }
+    func actions(_ p: Plan) -> some View {
+        Menu {
+            if !p.archived { Button("Почати", systemImage: "play") { s.start(p) }.disabled(s.db.active != nil) }
+            Button("Редагувати", systemImage: "pencil") { edit = p }
+            Button("Дублювати", systemImage: "plus.square.on.square") { var c = p.copy(); c.title += " · копія"; edit = c }
+            Button(p.archived ? "Повернути з архіву" : "В архів", systemImage: "archivebox") {
+                if let i = s.db.plans.firstIndex(where: { $0.id == p.id }) { s.db.plans[i].archived.toggle() }
+            }
+            Button("Видалити", systemImage: "trash", role: .destructive) { remove = p }
+        } label: { Image(systemName: "ellipsis").chip() }.accessibilityLabel("Дії з шаблоном " + p.title)
     }
 }
-/// Верх головного екрана: рівень зі смужкою, вогонь серії та рекорди. Торкання відкриває профіль.
-struct Status: View {
+/// Перегляд дня перед початком: усі вправи з цілями.
+struct Sketch: View {
     @EnvironmentObject var s: Store
+    @Environment(\.dismiss) private var dismiss
+    let plan: Plan
+    @State private var editing = false
+    var p: Plan { s.db.plans.first { $0.id == plan.id } ?? plan }
     var body: some View {
-        let n = s.db.history.count, l = Level(n), streak = s.db.streak(now: .now, calendar: calendar), records = s.book.values.reduce(0) { $0 + $1.count }
-        Button { s.tab = 4 } label: {
-            HStack(spacing: 8) {
-                Badge(tier: Tier(level: l.number)).frame(width: 54, height: 44)
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Рівень \(l.number)").font(.subheadline.weight(.heavy)).monospacedDigit()
-                    Track(value: Double(n - l.from) / Double(l.to - l.from), style: LinearGradient.glow, height: 9).frame(maxWidth: 124)
-                }
-                Spacer(minLength: 0)
-                Flame(lit: streak > 0).frame(width: 22, height: 28)
-                Text("\(streak)").digits(19)
-                Image(systemName: "trophy.fill").font(.title3).foregroundStyle(Color.record).padding(.leading, 8)
-                Text("\(records)").digits(19)
+        let p = self.p
+        NavigationStack {
+            List {
+                if let last = s.db.history.filter({ $0.original.id == p.id }).max(by: { $0.start < $1.start }) { Text("Востаннє " + ago(last.start) + ", " + last.stamp("d MMMM")).foregroundStyle(Color.quiet).plainRow() }
+                if !p.note.isEmpty { Text(p.note).plainRow() }
+                ForEach(p.blocks) { b in NavigationLink { ExercisePage(e: b.ex) } label: { Outline(b: b) }.plainRow() }
             }
-            .lineLimit(1).foregroundStyle(Color.words).padding(.horizontal, 16).padding(.vertical, 4).contentShape(Rectangle())
+            .listStyle(.plain).journal()
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                Button("Почати тренування") {
+                    dismiss()
+                    Task { try? await Task.sleep(for: .milliseconds(500)); s.start(p) }
+                }.buttonStyle(MainButton()).disabled(p.archived || s.db.active != nil || p.blocks.isEmpty).padding(16).background(Color.base)
+            }
+            .navigationTitle(p.title).navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button { dismiss() } label: { Image(systemName: "xmark") }.accessibilityLabel("Закрити") }
+                ToolbarItem(placement: .primaryAction) { Button("Змінити") { editing = true } }
+            }
+            .navigationDestination(isPresented: $editing) { Editor(plan: p).navigationBarBackButtonHidden() }
         }
-        .buttonStyle(.plain).dynamicTypeSize(...DynamicTypeSize.xLarge)
-        .accessibilityLabel("Рівень \(l.number). Серія " + plural(streak, "тиждень", "тижні", "тижнів") + ". Рекордів \(records)").accessibilityHint("Відкриває профіль")
     }
 }
-
 struct Setup: View {
     @EnvironmentObject var s: Store
     @Environment(\.dismiss) var dismiss
@@ -361,7 +327,7 @@ struct Outline: View {
     var body: some View {
         let work = b.rows.filter { $0.kind != "W" }
         HStack(spacing: 12) {
-            Portrait(e: b.ex, size: 48)
+            Portrait(e: b.ex, size: 54)
             VStack(alignment: .leading, spacing: 2) {
                 Text((b.group.isEmpty ? "" : b.group + " · ") + b.ex.name).font(.headline)
                 if let r = work.first {

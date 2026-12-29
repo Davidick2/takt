@@ -6,68 +6,110 @@ import UserNotifications
 
 struct Profile: View {
     @EnvironmentObject var s: Store
+    @Environment(\.dynamicTypeSize) private var size
+    var streak: Int { s.db.streak(now: .now, calendar: calendar) }
+    /// Кількість занять, після яких з’являється відзнака за регулярність.
+    static let medals = [10, 25, 50, 100, 200, 300, 500]
+    static let ranks: [Tier] = [.bronze, .silver, .gold, .emerald, .diamond, .legend, .legend]
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 20) {
+                person
+                if !s.db.conflicts.isEmpty { NavigationLink { Conflicts() } label: { go("Звірити зміни з годинника", "exclamationmark.arrow.triangle.2.circlepath").outline() }.buttonStyle(.plain) }
+                Dashboard()
+                NavigationLink { Muscles() } label: { muscles }.buttonStyle(.plain)
+                regularity
+                VStack(alignment: .leading, spacing: 0) {
+                    Text("Зал та інструменти").font(.headline).padding(.bottom, 6).accessibilityAddTraits(.isHeader)
+                    NavigationLink { Plates() } label: { go("Калькулятор дисків", "circle.circle") }
+                    Divider().overlay(Color.line)
+                    NavigationLink { Gym() } label: { go("Обладнання Basic-Fit", "dumbbell") }
+                    Divider().overlay(Color.line)
+                    NavigationLink { Builder() } label: { go("Конструктор програм", "wand.and.stars") }
+                    if s.db.nutrition {
+                        Divider().overlay(Color.line)
+                        NavigationLink { Nutrition() } label: { go("Харчування", "fork.knife") }
+                    }
+                }.buttonStyle(.plain)
+            }.padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 28)
+        }
+        .background(Color.base.ignoresSafeArea()).foregroundStyle(Color.words)
+        .navigationTitle("Профіль").navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItemGroup(placement: .topBarLeading) {
+                NavigationLink { Preferences() } label: { Image(systemName: "gearshape.fill") }.accessibilityLabel("Налаштування")
+                NavigationLink { Measures() } label: { Image(systemName: "ruler.fill") }.accessibilityLabel("Виміри")
+            }
+        }
+    }
+    func go(_ name: String, _ icon: String) -> some View {
+        HStack(spacing: 14) {
+            Image(systemName: icon).foregroundStyle(Color.accentInk).frame(width: 26)
+            Text(name).multilineTextAlignment(.leading)
+            Spacer(minLength: 0)
+            Image(systemName: "chevron.right").font(.subheadline.weight(.semibold)).foregroundStyle(Color.accentInk)
+        }.frame(minHeight: 48).contentShape(Rectangle())
+    }
+    /// Відзнака рівня замість фото, ім’я та шлях до наступного рівня.
+    var person: some View {
+        let n = s.db.history.count, l = Level(n)
+        return VStack(alignment: .leading, spacing: 12) {
+            Flow(spacing: 16) {
+                Badge(tier: Tier(level: l.number)).frame(width: 92, height: 78)
+                VStack(alignment: .leading, spacing: 2) {
+                    TextField("Ім’я", text: $s.db.name, prompt: Text("Ім’я").foregroundStyle(Color.quiet)).font(.title3.bold()).frame(minHeight: 34)
+                    Text("Тренувань: \(n)").foregroundStyle(Color.quiet).monospacedDigit()
+                }
+            }
+            HStack { Text("Рівень \(l.number)").font(.subheadline.bold()); Spacer(minLength: 8); Text("До рівня \(l.number + 1) ще " + plural(l.to - n, "тренування", "тренування", "тренувань")).font(.subheadline).foregroundStyle(Color.quiet) }.monospacedDigit()
+            Track(value: Double(n - l.from) / Double(l.to - l.from), style: Color.brand)
+        }
+    }
+    var muscles: some View {
+        let tiers = s.db.muscleSets.mapValues { Tier(sets: $0) }, best = tiers.values.max() ?? Tier.none
+        return HStack(spacing: 14) {
+            HStack(spacing: 2) { Anatomy(tiers: tiers).frame(width: 60, height: 120); Anatomy(tiers: tiers, back: true).frame(width: 60, height: 120) }
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Мої м’язи").font(.headline)
+                Text(best == Tier.none ? "Кожна група отримає ступінь після першого підходу." : "Найвищий ступінь: " + best.title.lowercased()).font(.subheadline).foregroundStyle(Color.quiet)
+            }.multilineTextAlignment(.leading)
+            Spacer(minLength: 0)
+            Image(systemName: "chevron.right").font(.subheadline.weight(.semibold)).foregroundStyle(Color.accentInk)
+        }.outline().accessibilityElement(children: .combine)
+    }
+    var regularity: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Регулярність").font(.headline).accessibilityAddTraits(.isHeader)
+            Stepper(s.db.goal == 0 ? "Ціль на тиждень не задана" : "Ціль на тиждень " + plural(s.db.goal, "день", "дні", "днів"), value: $s.db.goal, in: 0...7)
+            if s.db.goal > 0 { Label(streak > 0 ? "Серія " + plural(streak, "тиждень", "тижні", "тижнів") : "Серія почнеться після першого виконаного тижня", systemImage: "flame.fill").monospacedDigit() }
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 6) { ForEach(Array(zip(Self.medals, Self.ranks)), id: \.0) { m, tier in medal(m, tier) } }
+            }
+            Text("Рівень і відзнаки ростуть лише від кількості тренувань. Вага на них не впливає, дні відпочинку нічого не скасовують.").font(.footnote).foregroundStyle(Color.quiet)
+        }.outline()
+    }
+    func medal(_ m: Int, _ tier: Tier) -> some View {
+        let on = m <= s.db.history.count, text = on ? "отримано" : "ще \(m - s.db.history.count)"
+        return VStack(spacing: 4) {
+            Badge(tier: on ? tier : Tier.none, number: "\(m)").frame(width: 84, height: 68).opacity(on ? 1 : 0.45)
+            Text(text).font(.caption).foregroundStyle(Color.quiet)
+        }
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+        .accessibilityElement(children: .ignore).accessibilityLabel("Відзнака за \(m) тренувань, " + text)
+    }
+}
+/// Налаштування, підключення й власні дані.
+struct Preferences: View {
+    @EnvironmentObject var s: Store
     @EnvironmentObject var music: Spotify
     @State private var export = false
     @State private var json = true
     @State private var doc = Backup()
     @State private var undo: UUID?
-    var streak: Int { s.db.streak(now: .now, calendar: calendar) }
-    /// Кількість занять, після яких з’являється відзнака за регулярність.
-    static let medals = [10, 25, 50, 100, 200, 300, 500]
-    /// Відзнака рівня й смуга до наступного.
-    var rank: some View {
-        let n = s.db.history.count, l = Level(n)
-        return VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 14) {
-                Badge(tier: Tier(level: l.number)).frame(width: 118, height: 100)
-                VStack(alignment: .leading, spacing: 2) {
-                    TextField("Ім’я", text: $s.db.name, prompt: Text("Ім’я").foregroundStyle(.white.opacity(0.7))).font(.title.weight(.black))
-                    Text("Рівень \(l.number)").font(.title3.weight(.heavy)).monospacedDigit()
-                }
-            }
-            Track(value: Double(n - l.from) / Double(l.to - l.from), style: LinearGradient.sun, height: 14, back: .black.opacity(0.3))
-            Text("До рівня \(l.number + 1) ще " + plural(l.to - n, "тренування", "тренування", "тренувань")).font(.subheadline.weight(.semibold))
-        }.foregroundStyle(.white).padding(.vertical, 8)
-    }
-    static let ranks: [Tier] = [.bronze, .silver, .gold, .emerald, .diamond, .legend, .legend]
-    var medalRow: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 6) {
-                ForEach(Array(zip(Self.medals, Self.ranks)), id: \.0) { m, tier in
-                    let on = m <= s.db.history.count
-                    VStack(spacing: 4) {
-                        Badge(tier: on ? tier : Tier.none, number: "\(m)").frame(width: 96, height: 78).opacity(on ? 1 : 0.55)
-                        Text(on ? "отримано" : "ще \(m - s.db.history.count)").font(.caption.weight(.semibold)).foregroundStyle(Color.quiet)
-                    }
-                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel("Відзнака за \(m) тренувань, " + (on ? "отримано" : "ще \(m - s.db.history.count)"))
-                }
-            }.padding(.vertical, 4)
-        }
-    }
     var body: some View {
         List {
-            Section { rank }.listRowBackground(Hue.violet.paint)
-            Section {
-                NavigationLink { Muscles() } label: { muscles }
-            }.card()
-            Section {
-                medalRow
-                LabeledContent("Завершено тренувань", value: "\(s.db.history.count)").monospacedDigit()
-                Stepper(s.db.goal == 0 ? "Ціль на тиждень не задана" : "Ціль на тиждень " + plural(s.db.goal, "день", "дні", "днів"), value: $s.db.goal, in: 0...7)
-                if s.db.goal > 0 { Label(streak > 0 ? "Серія " + plural(streak, "тиждень", "тижні", "тижнів") : "Серія почнеться після першого виконаного тижня", systemImage: "flame.fill").monospacedDigit() }
-            } footer: { Text("Рівень і відзнаки ростуть лише від кількості тренувань. Вага на них не впливає, дні відпочинку нічого не скасовують.") }.card()
-            Measures()
-            Section("Зал та інструменти") {
-                NavigationLink("Обладнання Basic-Fit") { Gym() }
-                NavigationLink("Калькулятор дисків") { Plates() }
-                NavigationLink("Конструктор програм") { Builder() }
-                if s.db.nutrition { NavigationLink("Харчування") { Nutrition() } }
-            }.card()
             settings
             connections
-            conflicts
             Section {
                 Button("Додати мої 3 дні") { s.setup = true }
                 Button("Імпортувати Strong або відновити копію") { s.importFile = true }
@@ -78,24 +120,13 @@ struct Profile: View {
             Section { NavigationLink("Використані матеріали") { Credits() } }.card()
         }
         .journal()
-        .navigationTitle("Профіль")
+        .navigationTitle("Налаштування").navigationBarTitleDisplayMode(.inline)
         .fileExporter(isPresented: $export, document: doc, contentType: json ? .json : .commaSeparatedText, defaultFilename: "Takt-" + day(.now)) { result in
             if case .failure(let e) = result { s.errorText = e.localizedDescription }
         }
         .confirmationDialog("Видалити заняття цього імпорту?", isPresented: Binding(get: { undo != nil }, set: { if !$0 { undo = nil } }), titleVisibility: .visible, presenting: undo) { id in
             Button("Відкотити імпорт", role: .destructive) { s.db.history.removeAll { $0.batch == id } }
         }
-    }
-    var muscles: some View {
-        let tiers = s.db.muscleSets.mapValues { Tier(sets: $0) }, best = tiers.values.max() ?? Tier.none
-        return HStack(spacing: 14) {
-            HStack(spacing: 2) { Anatomy(tiers: tiers).frame(width: 62, height: 124); Anatomy(tiers: tiers, back: true).frame(width: 62, height: 124) }
-                .padding(8).background(Color.stage, in: RoundedRectangle(cornerRadius: 18))
-            VStack(alignment: .leading, spacing: 4) {
-                Text("Мої м’язи").font(.title3.weight(.heavy))
-                Text(best == Tier.none ? "Кожна група отримає ступінь після першого підходу." : "Найвищий ступінь: " + best.title.lowercased()).font(.subheadline).foregroundStyle(Color.quiet)
-            }
-        }.padding(.vertical, 4).accessibilityElement(children: .combine)
     }
     var imports: [(id: UUID, count: Int, range: String)] {
         Dictionary(grouping: s.db.history.filter { $0.batch != nil }) { $0.batch! }.map { id, list in
@@ -126,37 +157,42 @@ struct Profile: View {
             LabeledContent("Apple Watch", value: s.sync)
         }.card()
     }
-    @ViewBuilder var conflicts: some View {
-        if !s.db.conflicts.isEmpty {
-            Section {
-                ForEach(s.db.conflicts, id: \.revision) { a in
-                    DisclosureGroup(a.plan.title + " · " + a.stamp("d MMMM HH:mm")) {
-                        ForEach(a.plan.blocks) { b in
-                            Text(b.ex.name + ": " + b.rows.map { $0.result(b.ex.mode) + ($0.done ? " ✓" : "") }.joined(separator: ", ")).font(.subheadline)
-                        }
-                        if let i = s.db.history.firstIndex(where: { $0.id == a.id }) {
-                            Button("Узяти цю версію замість збереженої") {
-                                do {
-                                    var j = s.db
-                                    var x = try a.finished(a.end ?? j.history[i].end ?? .now)
-                                    x.end = j.history[i].end
-                                    j.history[i] = x; j.conflicts.removeAll { $0.revision == a.revision }
-                                    s.db = j
-                                } catch { s.errorText = error.localizedDescription }
-                            }
-                        }
-                        Button("Залишити поточну версію", role: .destructive) { s.db.conflicts.removeAll { $0.revision == a.revision } }
-                    }
-                }
-            } header: { Text("Звірити зміни з годинника") } footer: { Text("Обидві версії збережено. Підходи не подвоюються.") }.card()
-        }
-    }
     func save(_ full: Bool) {
         do {
             json = full
             if full { doc.data = try Archive.export(s.db); _ = try Archive.decode(doc.data) }
             else { doc.data = Data(("\u{feff}" + s.db.csv()).utf8) }
             export = true
+        } catch { s.errorText = error.localizedDescription }
+    }
+}
+/// Дві версії одного заняття: з годинника та з телефона.
+struct Conflicts: View {
+    @EnvironmentObject var s: Store
+    var body: some View {
+        List {
+            Section {
+                if s.db.conflicts.isEmpty { Text("Розбіжностей немає.").foregroundStyle(Color.quiet) }
+                ForEach(s.db.conflicts, id: \.revision) { a in
+                    DisclosureGroup(a.plan.title + " · " + a.stamp("d MMMM HH:mm")) {
+                        ForEach(a.plan.blocks) { b in
+                            Text(b.ex.name + ": " + b.rows.map { $0.result(b.ex.mode) + ($0.done ? " ✓" : "") }.joined(separator: ", ")).font(.subheadline)
+                        }
+                        if s.db.history.contains(where: { $0.id == a.id }) { Button("Узяти цю версію замість збереженої") { take(a) } }
+                        Button("Залишити поточну версію", role: .destructive) { s.db.conflicts.removeAll { $0.revision == a.revision } }
+                    }
+                }
+            } footer: { Text("Обидві версії збережено. Підходи не подвоюються.") }.card()
+        }.journal().navigationTitle("Зміни з годинника").navigationBarTitleDisplayMode(.inline)
+    }
+    func take(_ a: Session) {
+        guard let i = s.db.history.firstIndex(where: { $0.id == a.id }) else { return }
+        do {
+            var j = s.db
+            var x = try a.finished(a.end ?? j.history[i].end ?? .now)
+            x.end = j.history[i].end
+            j.history[i] = x; j.conflicts.removeAll { $0.revision == a.revision }
+            s.db = j
         } catch { s.errorText = error.localizedDescription }
     }
 }
@@ -177,7 +213,7 @@ struct Muscles: View {
                     HStack(spacing: 12) {
                         Badge(tier: tier).frame(width: 64, height: 52)
                         VStack(alignment: .leading, spacing: 5) {
-                            HStack { Text(m).font(.headline); Spacer(minLength: 4); Text(tier.title).font(.subheadline.weight(.heavy)).foregroundStyle(Badge.text(tier)) }
+                            HStack { Text(m).font(.headline); Spacer(minLength: 4); Text(tier.title).font(.subheadline.bold()).foregroundStyle(Badge.text(tier)) }
                             Track(value: tier.progress(n), style: LinearGradient(colors: [Badge.tones(tier).0.color, Badge.tones(tier).1.color], startPoint: .leading, endPoint: .trailing))
                             Text(tier.next.map { sets(n) + " · " + $0.title.lowercased() + " від \($0.from)" } ?? sets(n)).font(.subheadline).foregroundStyle(Color.quiet).monospacedDigit()
                         }
@@ -201,56 +237,99 @@ struct Credits: View {
         .journal().navigationTitle("Використані матеріали").navigationBarTitleDisplayMode(.inline)
     }
 }
-/// Виміри тіла та персональні картки графіків.
+/// Виміри тіла з останніми записами.
 struct Measures: View {
     @EnvironmentObject var s: Store
-    static let training = ["Тренування за тиждень", "Обсяг за тиждень"]
+    static let usual = ["Вага тіла, кг", "Талія, см", "Груди, см", "Плече, см", "Стегно, см"]
     @State private var name = "Вага тіла, кг"
     @State private var value = ""
-    var names: [String] { ["Вага тіла, кг", "Талія, см", "Груди, см", "Плече, см", "Стегно, см"] + Set(s.db.readings.map(\.name)).subtracting(["Вага тіла, кг", "Талія, см", "Груди, см", "Плече, см", "Стегно, см"]).sorted() }
+    var names: [String] { Self.usual + Set(s.db.readings.map(\.name)).subtracting(Self.usual).sorted() }
     var body: some View {
-        Section("Виміри") {
-            Picker("Показник", selection: $name) { ForEach(names, id: \.self) { Text($0).tag($0) } }
+        List {
+            Section {
+                Picker("Показник", selection: $name) { ForEach(names, id: \.self) { Text($0).tag($0) } }
+                HStack {
+                    TextField("Значення", text: $value).keyboardType(.decimalPad).monospacedDigit()
+                    Button("Записати") { if s.measure(name, value) { value = "" } }.buttonStyle(ChipButton()).disabled((number(value) ?? 0) <= 0)
+                }
+            }.card()
+            Section("Записи") {
+                let list = s.db.readings.filter { $0.name == name }.sorted { $0.date > $1.date }
+                if list.isEmpty { Text("Даних ще немає.").foregroundStyle(Color.quiet) }
+                ForEach(list) { r in
+                    LabeledContent(label(r.date, "d MMMM yyyy"), value: ua(r.value)).monospacedDigit()
+                        .swipeActions { Button("Видалити", role: .destructive) { s.db.readings.removeAll { $0.id == r.id } } }
+                }
+            }.card()
+        }.journal().navigationTitle("Виміри").navigationBarTitleDisplayMode(.inline)
+    }
+}
+extension Store {
+    /// Записує вимір і додає його графік на панель.
+    @discardableResult func measure(_ name: String, _ text: String) -> Bool {
+        guard let n = number(text), n > 0 else { return false }
+        db.readings.append(Reading(name, n))
+        if !db.cards.contains(name) { db.cards.append(name) }
+        return true
+    }
+}
+/// Панель графіків: вага, виміри, частота й обсяг.
+struct Dashboard: View {
+    @EnvironmentObject var s: Store
+    static let training = ["Тренування за тиждень", "Обсяг за тиждень"]
+    @State private var adding: String?
+    @State private var value = ""
+    @State private var large = Set<String>()
+    var body: some View {
+        let free = (Self.training + Set(s.db.readings.map(\.name) + Measures.usual).sorted()).filter { !s.db.cards.contains($0) }
+        VStack(alignment: .leading, spacing: 14) {
             HStack {
-                TextField("Значення", text: $value).keyboardType(.decimalPad).monospacedDigit()
-                Button("Записати") {
-                    guard let n = number(value), n > 0 else { return }
-                    s.db.readings.append(Reading(name, n))
-                    if !s.db.cards.contains(name) { s.db.cards.append(name) }
-                    value = ""
-                }.buttonStyle(QuietButton(fill: false)).disabled((number(value) ?? 0) <= 0)
+                Text("Мої графіки").font(.headline).accessibilityAddTraits(.isHeader)
+                Spacer(minLength: 8)
+                if !free.isEmpty { Menu { ForEach(free, id: \.self) { k in Button(k) { s.db.cards.append(k) } } } label: { Label("Віджет", systemImage: "plus").chip() }.accessibilityLabel("Додати графік") }
             }
-            ForEach(s.db.readings.filter { $0.name == name }.suffix(3).reversed()) { r in
-                LabeledContent(label(r.date, "d MMMM yyyy"), value: ua(r.value)).monospacedDigit()
-                    .swipeActions { Button("Видалити", role: .destructive) { s.db.readings.removeAll { $0.id == r.id } } }
-            }
-        }.card()
-        Section("Мої графіки") {
-            ForEach(s.db.cards, id: \.self) { k in chart(k) }
-            let free = (Self.training + Set(s.db.readings.map(\.name)).sorted()).filter { !s.db.cards.contains($0) }
-            if !free.isEmpty { Menu("Додати графік") { ForEach(free, id: \.self) { k in Button(k) { s.db.cards.append(k) } } }.frame(minHeight: 44) }
-        }.card()
+            if s.db.cards.isEmpty { Text("Додайте вагу тіла, виміри або обсяг за тиждень.").font(.subheadline).foregroundStyle(Color.quiet) }
+            ForEach(s.db.cards, id: \.self) { k in card(k) }
+        }
+        .alert(adding ?? "", isPresented: Binding(get: { adding != nil }, set: { if !$0 { adding = nil } })) {
+            TextField("Значення", text: $value).keyboardType(.decimalPad)
+            Button("Скасувати", role: .cancel) { value = "" }
+            Button("Записати") { if let k = adding { s.measure(k, value) }; value = "" }
+        }
     }
     func points(_ k: String) -> [(date: Date, value: Double)] {
         guard Self.training.contains(k) else { return s.db.readings.filter { $0.name == k }.sorted { $0.date < $1.date }.map { (date: $0.date, value: $0.value) } }
         let weeks = Dictionary(grouping: s.db.history) { calendar.dateInterval(of: .weekOfYear, for: $0.start)?.start ?? $0.start }
         return weeks.map { (date: $0.key, value: k == Self.training[0] ? Double($0.value.count) : $0.value.reduce(0) { $0 + $1.volume }) }.sorted { $0.date < $1.date }.suffix(12)
     }
-    func chart(_ k: String) -> some View {
-        let list = points(k)
-        return DisclosureGroup {
-            if list.isEmpty { Text("Даних ще немає.").foregroundStyle(Color.quiet) } else {
-                Chart(list, id: \.date) { p in
-                    if list.count > 1 { LineMark(x: .value("Дата", p.date), y: .value(k, p.value)) }
-                    PointMark(x: .value("Дата", p.date), y: .value(k, p.value))
-                }.foregroundStyle(Color.accentInk).chartYScale(domain: .automatic(includesZero: Self.training.contains(k))).frame(height: 180)
+    func card(_ k: String) -> some View {
+        let list = points(k), last = list.last.map { $0.value >= 1000 ? grouped($0.value) : ua(($0.value * 10).rounded() / 10) }
+        return VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .top, spacing: 8) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(k).font(.headline)
+                    Text(last.map { "Останнє значення " + $0 } ?? "Даних ще немає").font(.subheadline).foregroundStyle(Color.quiet).monospacedDigit()
+                }
+                Spacer(minLength: 0)
+                if !Self.training.contains(k) { Button { value = ""; adding = k } label: { Image(systemName: "plus") }.buttonStyle(ChipButton()).accessibilityLabel("Записати: " + k) }
+                Menu {
+                    Button(large.contains(k) ? "Менший графік" : "Більший графік", systemImage: "arrow.up.left.and.arrow.down.right") { if large.remove(k) == nil { large.insert(k) } }
+                    Button("Вище", systemImage: "arrow.up") { move(k, -1) }.disabled(s.db.cards.first == k)
+                    Button("Нижче", systemImage: "arrow.down") { move(k, 1) }.disabled(s.db.cards.last == k)
+                    Button("Сховати", systemImage: "eye.slash") { s.db.cards.removeAll { $0 == k } }
+                } label: { Image(systemName: "ellipsis").chip() }.accessibilityLabel("Дії з графіком " + k)
             }
-            HStack {
-                Button("Вище", systemImage: "arrow.up") { move(k, -1) }.disabled(s.db.cards.first == k)
-                Button("Нижче", systemImage: "arrow.down") { move(k, 1) }.disabled(s.db.cards.last == k)
-                Button("Сховати", systemImage: "eye.slash") { s.db.cards.removeAll { $0 == k } }
-            }.buttonStyle(QuietButton()).labelStyle(.titleOnly)
-        } label: { LabeledContent(k, value: list.last.map { ua(($0.value * 10).rounded() / 10) } ?? "—").monospacedDigit() }
+            if !list.isEmpty { plot(k, list).frame(height: large.contains(k) ? 300 : 160) }
+        }.outline()
+    }
+    func plot(_ k: String, _ list: [(date: Date, value: Double)]) -> some View {
+        Chart(list, id: \.date) { p in
+            if list.count > 1 { LineMark(x: .value("Дата", p.date), y: .value(k, p.value)).lineStyle(StrokeStyle(lineWidth: 2)) }
+            PointMark(x: .value("Дата", p.date), y: .value(k, p.value)).symbol { Circle().strokeBorder(Color.plot, lineWidth: 2.5).background(Circle().fill(Color.base)).frame(width: 9, height: 9) }
+        }
+        .foregroundStyle(Color.plot).chartYScale(domain: .automatic(includesZero: Self.training.contains(k)))
+        .chartXAxis { AxisMarks(values: .automatic(desiredCount: 4)) { v in AxisGridLine(stroke: StrokeStyle(lineWidth: 1, dash: [2, 3])); AxisValueLabel { if let d = v.as(Date.self) { Text(label(d, "d MMM")) } } } }
+        .chartPlotStyle { $0.border(Color.line, width: 1) }
     }
     func move(_ k: String, _ d: Int) {
         guard let i = s.db.cards.firstIndex(of: k), s.db.cards.indices.contains(i + d) else { return }

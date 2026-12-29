@@ -123,8 +123,8 @@ export function bake(rig,size=1024){
 export const pack=b=>new Blob([b.id,b.under,b.keep,b.shade,b.height]);
 export async function read(rig,url,size){const a=await(await fetch(url)).arrayBuffer(),n=size*size,l=define(rig);return wrap({size,id:new Uint8Array(a,0,n),under:new Uint8Array(a,n,n),keep:new Float32Array(a,2*n,n),shade:new Float32Array(a,6*n,n),height:new Float32Array(a,10*n,n),groups:['',...l.map(m=>m.group)],names:['',...l.map(m=>m.name)]})}
 export function wrap(b){
-  // hi: {група: яскравість 0…1}
-  b.albedo=hi=>{const{size,id,under,keep,shade,groups}=b,out=new Uint8Array(size*size*4),L=groups.map(g=>g&&hi[g]||0);
+  // hi: {смуга: яскравість 0…1}
+  b.albedo=hi=>{const{size,id,under,keep,shade,groups}=b,out=new Uint8Array(size*size*4),L=b.names.map(g=>g&&hi[g]||0);
     for(let j=0;j<id.length;j++){let i=id[j],c=shade[j]**1.35,r,g,bl;
       if(i===SHORTS&&L[under[j]]){i=under[j];c=.3+.7*keep[j]}
       if(i===HAIR){r=30*c;g=30*c;bl=34*c}else if(i===SHORTS){r=40*c;g=42*c;bl=50*c}

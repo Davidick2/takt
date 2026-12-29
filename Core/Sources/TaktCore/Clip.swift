@@ -13,7 +13,7 @@ public extension Exercise {
     var work: [String: Int] {
         let parts = ["Кардіо": ["Квадрицепси", "Литки", "Сідниці"], "Корпус": ["Прес", "Косі м’язи"], "Ноги": ["Задня поверхня стегна"], "Передні дельти": ["Плечі"], "Згиначі стегна": [], "Стопи": []]
         var r = [String: Int]()
-        for m in parts[secondary] ?? [secondary] where !m.isEmpty { r[m] = 1 }
+        for name in secondary.components(separatedBy: ", ") { for m in parts[name] ?? [name] where !m.isEmpty { r[m] = 1 } }
         for m in parts[muscle] ?? [muscle] where !m.isEmpty { r[m] = 3 }
         return r
     }

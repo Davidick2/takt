@@ -1,8 +1,8 @@
 // Збирання кадру: поза + обладнання + камера.
 import{add,sub,mul,dot,cross,norm,len}from'./rig.js';import{Gear,C}from'./gear.js';import M from'./moves.js';
-const WORK={'Плечі':{'Плечі':1,'Передні дельти':1},'Спина':{'Спина':1},'Корпус':{'Прес':1,'Косі м’язи':1},'Кардіо':{'Квадрицепси':1,'Литки':1,'Сідниці':1},'Ноги':{'Задня поверхня стегна':1},'Згиначі стегна':{},'Стопи':{}};
+import{WORK}from'./work.js';
 export async function catalog(){return(await(await fetch('catalog.tsv')).text()).split(/\r?\n/).map(l=>l.split('\t')).filter(a=>a.length===11).map(a=>({id:a[0],name:a[1],en:a[2],main:a[4],second:a[5],gear:a[6],motion:a[7]}))}
-export function heat(e){const o={};const put=(g,k)=>{const w=g==='Плечі'&&e.motion==='Відведення'?{'Плечі':1}:WORK[g]||{[g]:1};for(const n in w)o[n]=Math.max(o[n]||0,k)};if(e.second!=='Корпус')put(e.second,.5);put(e.main,1);return o}
+export const heat=e=>WORK[e.id];
 export const ids=Object.keys(M),move=id=>M[id];
 export function build(rig,id,t){const m=M[id],g=new Gear();rig.pose(m.pose(t));m.gear&&m.gear(g,t,rig);
   const n=rig.verts.length,k=g.v.length/12,v=new Float32Array((n+k+4)*12);let j=0;

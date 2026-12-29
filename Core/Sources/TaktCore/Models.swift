@@ -29,6 +29,18 @@ public struct Exercise: Codable, Identifiable, Hashable {
         id = a[0]; name = a[1]; en = a[2]; es = a[3]; muscle = a[4]; secondary = a[5]
         gear = a[6]; motion = a[7]; cue = a[8]; error = a[9]; mode = Mode(rawValue: a[10]) ?? .load
     }
+    /// Збережені плани й журнал беруть м’язи з чинного каталогу, тож його виправлення діють і на давні записи.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(String.self, forKey: .id); name = try c.decode(String.self, forKey: .name)
+        en = try c.decode(String.self, forKey: .en); es = try c.decode(String.self, forKey: .es)
+        muscle = try c.decode(String.self, forKey: .muscle); secondary = try c.decode(String.self, forKey: .secondary)
+        gear = try c.decode(String.self, forKey: .gear); motion = try c.decode(String.self, forKey: .motion)
+        cue = try c.decode(String.self, forKey: .cue); error = try c.decode(String.self, forKey: .error)
+        mode = try c.decode(Mode.self, forKey: .mode)
+        if let now = Self.index[id] { muscle = now.muscle; secondary = now.secondary }
+    }
+    static let index = Dictionary(all.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
     public var key: String { [id,gear,mode.rawValue].joined(separator: "|") }
     public func matches(_ s: String) -> Bool {
         s.isEmpty || [name,en,es,id].contains { $0.localizedStandardContains(s) }

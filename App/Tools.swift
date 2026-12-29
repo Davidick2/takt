@@ -78,7 +78,7 @@ struct Plates: View {
             let ways = plates(b, stock: stock), key = Int((t * 1000).rounded())
             if let side = ways[key] {
                 Barbell(side: side).frame(maxWidth: .infinity).frame(height: 150).padding(.vertical, 6)
-                Text(side.isEmpty ? "Лише гриф" : side.map(ua).joined(separator: " + ")).font(.title.weight(.heavy)).accessibilityIdentifier("plates")
+                Text(side.isEmpty ? "Лише гриф" : side.map(ua).joined(separator: " + ")).font(.title.bold()).accessibilityIdentifier("plates")
             } else {
                 let near = [ways.keys.filter { $0 < key }.max(), ways.keys.filter { $0 > key }.min()].compactMap { $0 }
                 Text("Точна вага недоступна з цими дисками.")
@@ -187,16 +187,16 @@ struct Nutrition: View {
     }
     /// Калорії дня й частки білків, жирів і вуглеводів за їхньою енергією.
     func dayTotal(_ t: [Double]) -> some View {
-        let energy = [t[1] * 4, t[2] * 9, t[3] * 4], sum = max(1, energy.reduce(0, +)), colors = [Hue.blue, Hue.red, Hue.green]
+        let energy = [t[1] * 4, t[2] * 9, t[3] * 4], sum = max(1, energy.reduce(0, +)), colors = [Color.brand, Color.strain, Color.tick]
         return VStack(spacing: 14) {
-            Arc(parts: (0..<3).map { Arc.Part(share: energy[$0] / sum, color: colors[$0].fill) })
+            Arc(parts: (0..<3).map { Arc.Part(share: energy[$0] / sum, color: colors[$0]) })
                 .frame(maxWidth: 260).frame(height: 130)
                 .overlay(alignment: .bottom) { VStack(spacing: 0) { Text(grouped(t[0])).digits(36).lineLimit(1).minimumScaleFactor(0.5); Text("ккал").font(.subheadline).foregroundStyle(Color.quiet) }.padding(.horizontal, 34).dynamicTypeSize(...DynamicTypeSize.xxxLarge) }
             HStack(spacing: 8) {
                 ForEach(0..<3, id: \.self) { i in
                     VStack(spacing: 2) {
-                        Text(ua((t[i + 1] * 10).rounded() / 10) + " г").font(.title3.weight(.heavy)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
-                        HStack(spacing: 5) { Circle().fill(colors[i].fill).frame(width: 9, height: 9); Text(labels[i + 1]).font(.subheadline).foregroundStyle(Color.quiet).lineLimit(1).minimumScaleFactor(0.7) }
+                        Text(ua((t[i + 1] * 10).rounded() / 10) + " г").font(.title3.bold()).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
+                        HStack(spacing: 5) { Circle().fill(colors[i]).frame(width: 9, height: 9); Text(labels[i + 1]).font(.subheadline).foregroundStyle(Color.quiet).lineLimit(1).minimumScaleFactor(0.7) }
                     }.frame(maxWidth: .infinity)
                 }
             }

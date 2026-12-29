@@ -4,63 +4,86 @@ import TaktCore
 
 struct History: View {
     @EnvironmentObject var s: Store
-    @State private var date = ""
-    @State private var months = 6
-    @State private var part = 0
-    @Environment(\.dynamicTypeSize) private var size
+    @State private var remove: Session?
+    @State private var copy: Plan?
+    var body: some View {
+        let items = s.db.history.sorted { $0.start > $1.start }
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 16) {
+                if items.isEmpty { empty }
+                let months = Dictionary(grouping: items) { $0.stamp("yyyy-MM") }
+                ForEach(months.keys.sorted(by: >), id: \.self) { key in
+                    Text((months[key]?.first?.stamp("LLLL yyyy") ?? key).uppercased()).font(.subheadline.weight(.medium)).foregroundStyle(Color.quiet).padding(.top, 8).accessibilityAddTraits(.isHeader)
+                    ForEach(months[key] ?? []) { a in Entry(a: a, copy: $copy, remove: $remove) }
+                }
+            }.padding(.horizontal, 16).padding(.bottom, 24)
+        }
+        .background(Color.base.ignoresSafeArea()).foregroundStyle(Color.words)
+        .navigationTitle("Історія")
+        .toolbar {
+            ToolbarItem(placement: .topBarLeading) { NavigationLink("Прогрес") { Trends() } }
+            ToolbarItem(placement: .topBarTrailing) { NavigationLink("Календар") { Months() } }
+        }
+        .sheet(item: $copy) { p in NavigationStack { Editor(plan: p) } }
+        .confirmationDialog("Видалити тренування з журналу?", isPresented: Binding(get: { remove != nil }, set: { if !$0 { remove = nil } }), titleVisibility: .visible, presenting: remove) { a in
+            Button("Видалити", role: .destructive) { s.db.history.removeAll { $0.id == a.id } }
+        } message: { _ in Text("Рекорди й порівняння буде перераховано.") }
+    }
+    var empty: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Журнал порожній. Перше завершене тренування з’явиться тут.").foregroundStyle(Color.quiet)
+            Button("Перейти до тренування") { s.tab = 0 }.buttonStyle(MainButton())
+            Button("Імпортувати Strong") { s.importFile = true }.buttonStyle(QuietButton())
+        }.outline()
+    }
+}
+/// Картка тренування: тривалість, обсяг, рекорди й найкращий підхід кожної вправи.
+struct Entry: View {
+    @EnvironmentObject var s: Store
+    let a: Session
+    @Binding var copy: Plan?
+    @Binding var remove: Session?
+    var body: some View {
+        NavigationLink { Detail(session: a) } label: { content.outline() }.buttonStyle(.plain)
+            .overlay(alignment: .topTrailing) {
+                Menu {
+                    Button("Повторити це тренування", systemImage: "arrow.clockwise") { s.start(a.plan) }.disabled(s.db.active != nil)
+                    Button("Копія в шаблони", systemImage: "square.on.square") { copy = a.plan.copy() }
+                    Button("Видалити", systemImage: "trash", role: .destructive) { remove = a }
+                } label: { Image(systemName: "ellipsis").chip() }.accessibilityLabel("Дії з тренуванням " + a.plan.title).padding(.top, 8).padding(.trailing, 12)
+            }
+    }
+    var content: some View {
+        let stars = s.book[a.id]?.count ?? 0
+        return VStack(alignment: .leading, spacing: 8) {
+            Text(a.plan.title).font(.headline).padding(.trailing, 56).multilineTextAlignment(.leading)
+            Text(a.stamp("EEEE, d MMMM · HH:mm")).font(.subheadline).foregroundStyle(Color.quiet)
+            Flow(spacing: 16) {
+                Label(duration(a.elapsed(.now)), systemImage: "clock.fill")
+                Label(grouped(a.volume) + " кг", systemImage: "scalemass.fill")
+                if stars > 0 { Label("\(stars)", systemImage: "trophy.fill").accessibilityLabel("Рекордів \(stars)") }
+            }.font(.subheadline).foregroundStyle(Color.quiet).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
+            VStack(spacing: 5) {
+                HStack { Text("Вправа"); Spacer(minLength: 8); Text("Найкращий підхід") }.font(.subheadline.bold())
+                ForEach(a.plan.blocks) { b in
+                    HStack(alignment: .firstTextBaseline) {
+                        Text("\(b.rows.filter { $0.kind != "W" }.count) × " + b.ex.name).lineLimit(1).truncationMode(.tail)
+                        Spacer(minLength: 10)
+                        Text(b.best.map { best($0, b.ex.mode) } ?? "—").layoutPriority(1)
+                    }.font(.subheadline).foregroundStyle(Color.quiet).monospacedDigit()
+                }
+            }.padding(.top, 2)
+        }
+    }
+}
+/// Обсяг останніх тижнів, серія та графіки.
+struct Trends: View {
+    @EnvironmentObject var s: Store
     var body: some View {
         List {
-            Section {
-                Picker("Розділ", selection: $part) { Text("Журнал").tag(0); Text("Календар").tag(1); Text("Прогрес").tag(2) }.pickerStyle(.segmented)
-            }.listRowBackground(Color.clear)
-            switch part {
-            case 0: journalPart
-            case 1:
-                ForEach(0..<months, id: \.self) { i in Section { month(i) }.card() }
-                Section { Button("Показати попередні місяці") { months += 6 }.frame(minHeight: 44) }.card()
-            default: ProgressSections(ex: nil)
-            }
-        }
-        .journal()
-        .navigationTitle("Історія")
-    }
-    @ViewBuilder var journalPart: some View {
-        let items = s.db.history.filter { date.isEmpty || $0.stamp("yyyy-MM-dd") == date }.sorted { $0.start > $1.start }
-        if !date.isEmpty { Section { Button("Показати всі дати", systemImage: "xmark.circle") { date = "" }.frame(minHeight: 44) }.card() }
-        if items.isEmpty {
-            Section {
-                Text(date.isEmpty ? "Журнал порожній. Перше завершене тренування з’явиться тут." : "Цього дня тренувань немає.").foregroundStyle(Color.quiet)
-                if date.isEmpty {
-                    Button("Перейти до тренування") { s.tab = 0 }.buttonStyle(MainButton())
-                    Button("Імпортувати Strong") { s.importFile = true }.buttonStyle(QuietButton())
-                }
-            }.card().listRowSeparator(.hidden)
-        }
-        if date.isEmpty && !items.isEmpty {
-            let streak = s.db.streak(now: .now, calendar: calendar)
-            if streak > 0 {
-                Section {
-                    HStack(spacing: 14) {
-                        Flame().frame(width: 44, height: 56)
-                        VStack(alignment: .leading, spacing: 0) {
-                            Text("Серія " + plural(streak, "тиждень", "тижні", "тижнів")).font(.title2.weight(.black)).monospacedDigit()
-                            Text("Щотижня за планом. Дні відпочинку не рахуються як пропуск.").font(.subheadline)
-                        }
-                    }.foregroundStyle(.white).padding(.vertical, 4).accessibilityElement(children: .combine)
-                }.listRowBackground(LinearGradient.fire)
-            }
-            Section { overview }.card()
-        }
-        let months = Dictionary(grouping: items) { $0.stamp("yyyy-MM") }
-        ForEach(months.keys.sorted(by: >), id: \.self) { key in
-            Section {
-                ForEach(months[key] ?? []) { a in
-                    NavigationLink { Detail(session: a) } label: { card(a) }
-                        .listRowInsets(EdgeInsets(top: 18, leading: 14, bottom: 18, trailing: 14))
-                        .listRowBackground(RoundedRectangle(cornerRadius: 20).fill(Color.panel).padding(.vertical, 5)).listRowSeparator(.hidden)
-                }
-            } header: { Text(months[key]?.first?.stamp("LLLL yyyy") ?? key).font(.title3.bold()).foregroundStyle(Color.words).textCase(nil) }
-        }
+            if !s.db.history.isEmpty { Section { overview }.card() }
+            ProgressSections(ex: nil)
+        }.journal().navigationTitle("Прогрес").navigationBarTitleDisplayMode(.inline)
     }
     /// Обсяг за останні чотири тижні поруч із попередніми чотирма.
     var overview: some View {
@@ -74,14 +97,14 @@ struct History: View {
         return VStack(alignment: .leading, spacing: 8) {
             Text("Обсяг за 4 тижні").font(.subheadline).foregroundStyle(Color.quiet)
             HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text(grouped(now)).digits(32)
+                Text(grouped(now)).digits(30)
                 Text("кг").font(.headline).foregroundStyle(Color.quiet)
                 Spacer(minLength: 4)
                 if let change { Label("\(abs(change)) %", systemImage: change < 0 ? "arrow.down.right" : "arrow.up.right").font(.headline).foregroundStyle(change < 0 ? Color.quiet : Color.gain).monospacedDigit() }
             }.lineLimit(1).minimumScaleFactor(0.6)
             HStack(alignment: .bottom, spacing: 8) {
                 ForEach(weeks.indices, id: \.self) { i in
-                    RoundedRectangle(cornerRadius: 8).fill(i < 4 ? AnyShapeStyle(Color.quiet.opacity(0.35)) : AnyShapeStyle(LinearGradient.glow)).frame(maxWidth: .infinity).frame(height: max(5, 96 * weeks[i] / top))
+                    RoundedRectangle(cornerRadius: 5).fill(i < 4 ? Color.quiet.opacity(0.35) : Color.plot).frame(maxWidth: .infinity).frame(height: max(4, 96 * weeks[i] / top))
                 }
             }.frame(height: 96, alignment: .bottom).padding(.top, 4)
             HStack { Text("попередні 4").frame(maxWidth: .infinity); Text("останні 4").frame(maxWidth: .infinity) }.font(.caption).foregroundStyle(Color.quiet)
@@ -90,45 +113,29 @@ struct History: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Обсяг за 4 тижні " + grouped(now) + " кг" + (change.map { ", " + signed(Double($0)) + " % до попередніх чотирьох" } ?? ""))
     }
-    func card(_ a: Session) -> some View {
-        let stars = s.book[a.id]?.count ?? 0, worked = Dictionary(a.plan.blocks.filter { $0.ex.mode != .cardio }.map { ($0.ex.muscle, $0.working.count) }, uniquingKeysWith: +)
-        return VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .top, spacing: 14) {
-                VStack(spacing: 0) { Text(a.stamp("d")).digits(22); Text(a.stamp("EE").lowercased()).font(.caption.weight(.semibold)) }
-                    .foregroundStyle(.white).frame(width: 58, height: 64).background(Hue.of(a.original).paint, in: RoundedRectangle(cornerRadius: 16))
-                    .dynamicTypeSize(...DynamicTypeSize.xLarge).accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(a.plan.title).font(.title3.weight(.heavy))
-                    Text(a.stamp("EEEE, d MMMM · HH:mm")).font(.subheadline).foregroundStyle(Color.quiet)
-                    Flow(spacing: 12) {
-                        Text(duration(a.elapsed(.now)) + " · " + grouped(a.volume) + " кг")
-                        if stars > 0 { Label("\(stars)", systemImage: "trophy.fill").foregroundStyle(Color.record).accessibilityLabel("Рекордів \(stars)") }
-                    }.font(.subheadline.weight(.semibold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.75)
-                }
-                if !size.isAccessibilitySize && !worked.isEmpty { Spacer(minLength: 0); Anatomy(groups: worked, back: Anatomy.turned(worked)).frame(width: 40, height: 80) }
-            }
-            HStack(spacing: -8) {
-                ForEach(a.plan.blocks.prefix(6)) { b in Portrait(e: b.ex, size: 46) }
-                if a.plan.blocks.count > 6 { Text("+\(a.plan.blocks.count - 6)").font(.headline.weight(.heavy)).monospacedDigit().foregroundStyle(Color.quiet).padding(.leading, 16) }
-            }.accessibilityHidden(true)
-            ForEach(a.plan.blocks) { b in
-                HStack(alignment: .firstTextBaseline) {
-                    Text("\(b.rows.filter { $0.kind != "W" }.count) × " + b.ex.name).fixedSize(horizontal: false, vertical: true)
-                    Spacer(minLength: 8)
-                    Text(b.best?.result(b.ex.mode) ?? "—").foregroundStyle(Color.quiet)
-                }.font(.subheadline).monospacedDigit()
-            }
+}
+/// Календар виконаних тренувань. Дотик до дня відкриває його записи.
+struct Months: View {
+    @EnvironmentObject var s: Store
+    @State private var months = 6
+    var body: some View {
+        let marked = Dictionary(grouping: s.db.history) { $0.stamp("yyyy-MM-dd") }
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 28) {
+                ForEach(0..<months, id: \.self) { i in month(i, marked) }
+                Button("Показати попередні місяці") { months += 6 }.buttonStyle(QuietButton())
+            }.padding(16)
         }
+        .background(Color.base.ignoresSafeArea()).foregroundStyle(Color.words)
+        .navigationTitle("Календар").navigationBarTitleDisplayMode(.inline)
     }
-    func month(_ i: Int) -> some View {
+    func month(_ i: Int, _ marked: [String: [Session]]) -> some View {
         let d = calendar.date(byAdding: .month, value: -i, to: .now) ?? .now
         let start = calendar.dateInterval(of: .month, for: d)?.start ?? d
         let count = calendar.range(of: .day, in: .month, for: start)?.count ?? 30
         let offset = weekday(start) - 1
-        let marked = Dictionary(grouping: s.db.history) { $0.stamp("yyyy-MM-dd") }
         return VStack(alignment: .leading, spacing: 8) {
-            Text(label(start, "LLLL yyyy")).font(.headline)
-            // Звичайні рядки замість LazyVGrid: усередині List вона на широких екранах нескінченно перераховує висоту.
+            Text(label(start, "LLLL yyyy")).font(.headline).accessibilityAddTraits(.isHeader)
             HStack(spacing: 0) { ForEach(shortDays, id: \.self) { Text($0).font(.caption).foregroundStyle(Color.quiet).frame(maxWidth: .infinity) } }
             VStack(spacing: 2) {
                 ForEach(0..<(offset + count + 6) / 7, id: \.self) { w in
@@ -140,19 +147,39 @@ struct History: View {
                     }
                 }
             }
-        }.padding(.vertical, 4)
-    }
-    func cell(_ date: Date, _ n: Int, _ marked: [String: [Session]]) -> some View {
-        let key = day(date), titles = marked[key]?.map(\.plan.title).joined(separator: ", ")
-        return Button { self.date = key; part = 0 } label: {
-            Text("\(n)").font(.body.weight(titles != nil ? .bold : .regular)).monospacedDigit().dynamicTypeSize(...DynamicTypeSize.xxLarge)
-                .foregroundStyle(titles != nil ? Color.ink : Color.words)
-                .frame(width: 38, height: 38).background { if titles != nil { Circle().fill(LinearGradient.sun) } }
-                .overlay(Circle().stroke(calendar.isDateInToday(date) ? Color.words : .clear, lineWidth: 2))
-                .frame(maxWidth: .infinity).frame(height: 44).contentShape(Rectangle())
         }
-        .buttonStyle(.plain).disabled(titles == nil)
-        .accessibilityLabel(label(date, "d MMMM") + ", " + (titles ?? "без тренування"))
+    }
+    @ViewBuilder func cell(_ date: Date, _ n: Int, _ marked: [String: [Session]]) -> some View {
+        if let list = marked[day(date)] {
+            NavigationLink { DayLog(date: date, ids: list.map(\.id)) } label: { number(date, n, true) }.buttonStyle(.plain)
+                .accessibilityLabel(label(date, "d MMMM") + ", " + list.map(\.plan.title).joined(separator: ", "))
+        } else { number(date, n, false).accessibilityLabel(label(date, "d MMMM") + ", без тренування") }
+    }
+    func number(_ date: Date, _ n: Int, _ on: Bool) -> some View {
+        Text("\(n)").font(.body.weight(on ? .bold : .regular)).monospacedDigit().dynamicTypeSize(...DynamicTypeSize.xxLarge)
+            .foregroundStyle(on ? Color.white : Color.words)
+            .frame(width: 38, height: 38).background { if on { Circle().fill(Color.action) } }
+            .overlay(Circle().stroke(calendar.isDateInToday(date) ? Color.accentInk : .clear, lineWidth: 2))
+            .frame(maxWidth: .infinity).frame(height: 44).contentShape(Rectangle())
+    }
+}
+/// Усі тренування одного дня.
+struct DayLog: View {
+    @EnvironmentObject var s: Store
+    let date: Date
+    let ids: [UUID]
+    @State private var copy: Plan?
+    @State private var remove: Session?
+    var body: some View {
+        ScrollView {
+            LazyVStack(spacing: 16) { ForEach(s.db.history.filter { ids.contains($0.id) }.sorted { $0.start > $1.start }) { a in Entry(a: a, copy: $copy, remove: $remove) } }.padding(16)
+        }
+        .background(Color.base.ignoresSafeArea()).foregroundStyle(Color.words)
+        .navigationTitle(label(date, "d MMMM yyyy")).navigationBarTitleDisplayMode(.inline)
+        .sheet(item: $copy) { p in NavigationStack { Editor(plan: p) } }
+        .confirmationDialog("Видалити тренування з журналу?", isPresented: Binding(get: { remove != nil }, set: { if !$0 { remove = nil } }), titleVisibility: .visible, presenting: remove) { a in
+            Button("Видалити", role: .destructive) { s.db.history.removeAll { $0.id == a.id } }
+        } message: { _ in Text("Рекорди й порівняння буде перераховано.") }
     }
 }
 
@@ -164,22 +191,16 @@ struct Detail: View {
     @State private var remove = false
     @State private var edit: Plan?
     @State private var copy: Plan?
-    @Environment(\.dynamicTypeSize) private var size
     var a: Session { s.db.history.first { $0.id == session.id } ?? session }
-    var worked: [String: Int] { Dictionary(a.plan.blocks.map { ($0.ex.muscle, $0.working.count) }, uniquingKeysWith: +) }
     var body: some View {
         let a = self.a, diff = s.db.compare(a), stars = s.book[a.id] ?? []
         List {
             Section {
                 VStack(alignment: .leading, spacing: 10) {
-                    if summary { HStack { Mark(color: .white, track: .white.opacity(0.3)); Text("Записано").font(.headline) } }
-                    HStack(alignment: .top, spacing: 8) {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(a.plan.title).font(.largeTitle.weight(.black)).fixedSize(horizontal: false, vertical: true)
-                            Text(a.stamp("EEEE, d MMMM yyyy · HH:mm")).font(.subheadline.weight(.medium))
-                        }
-                        Spacer(minLength: 0)
-                        if !size.isAccessibilitySize { Anatomy(groups: worked, back: Anatomy.turned(worked), on: .white, off: .white.opacity(0.26), skin: .white.opacity(0.24)).frame(width: 84, height: 168) }
+                    if summary { Label("Тренування записано", systemImage: "checkmark.circle.fill").font(.headline).foregroundStyle(Color.gain) }
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(a.plan.title).font(.title.bold()).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
+                        Text(a.stamp("EEEE, d MMMM yyyy · HH:mm")).font(.subheadline).foregroundStyle(Color.quiet)
                     }
                     Flow(spacing: 20) {
                         figure("Тривалість", duration(a.elapsed(.now)))
@@ -189,11 +210,11 @@ struct Detail: View {
                     if summary && !s.metrics.isEmpty { Label(s.metrics, systemImage: "heart") }
                     if !a.mood.isEmpty { Text("Самопочуття: " + a.mood) }
                     if !a.note.isEmpty { Text("Наступного разу: " + a.note) }
-                }.foregroundStyle(.white).padding(.vertical, 6)
-            }.listRowBackground(Hue.of(a.original).paint)
+                }
+            }.listRowBackground(Color.base).listRowInsets(EdgeInsets(top: 4, leading: 4, bottom: 4, trailing: 4))
             Section {
                 if diff.matched > 0 {
-                    Text(signed(diff.volume) + " кг · " + signed(Double(diff.reps)) + " повт.").font(.title2.weight(.heavy)).monospacedDigit().foregroundStyle(diff.volume > 0 || diff.reps > 0 ? Color.gain : Color.words).accessibilityIdentifier("delta")
+                    Text(signed(diff.volume) + " кг · " + signed(Double(diff.reps)) + " повт.").font(.title2.bold()).monospacedDigit().foregroundStyle(diff.volume > 0 || diff.reps > 0 ? Color.gain : Color.words).accessibilityIdentifier("delta")
                     Text(diff.matched == diff.changes.count ? "Порівняно з попереднім виконанням кожної вправи." : "Порівняно \(diff.matched) із \(diff.changes.count) вправ. Решта виконана вперше.").font(.subheadline).foregroundStyle(Color.quiet)
                 } else { Text("Перше виконання цих вправ. Воно стане базою для порівняння.").foregroundStyle(Color.quiet) }
                 DisclosureGroup("Як рахується обсяг") {
@@ -204,7 +225,7 @@ struct Detail: View {
                 Section("Відзнаки") {
                     ForEach(stars) { r in
                         HStack(spacing: 12) {
-                            Image(systemName: "trophy.fill").foregroundStyle(Color.ink).frame(width: 44, height: 44).background(LinearGradient.gold, in: Circle())
+                            Image(systemName: "trophy.fill").foregroundStyle(Color.record).frame(width: 32)
                             VStack(alignment: .leading) { Text(r.name); Text(r.title).font(.subheadline).foregroundStyle(Color.quiet) }
                             Spacer()
                             Text(r.value).font(.headline).monospacedDigit().foregroundStyle(Color.record)
@@ -234,7 +255,7 @@ struct Detail: View {
         .sheet(item: $edit) { p in Fix(plan: p, id: a.id) }
     }
     func figure(_ name: String, _ value: String) -> some View {
-        VStack(alignment: .leading, spacing: 0) { Text(value).font(.title3.weight(.heavy)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6); Text(name).font(.subheadline) }.accessibilityElement(children: .combine)
+        VStack(alignment: .leading, spacing: 0) { Text(value).font(.title3.bold()).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6); Text(name).font(.subheadline).foregroundStyle(Color.quiet) }.accessibilityElement(children: .combine)
     }
     func block(_ b: Block, _ c: Change?) -> some View {
         Section {
@@ -243,7 +264,7 @@ struct Detail: View {
                 HStack(alignment: .firstTextBaseline, spacing: 12) {
                     Text(r.kind == "S" ? "\(b.rows.prefix { $0.id != r.id }.filter { $0.kind != "W" }.count + 1)" : r.kind).font(.headline).foregroundStyle(r.kind == "S" ? Color.quiet : Color.record).frame(minWidth: 20)
                     VStack(alignment: .leading) {
-                        Text(r.result(b.ex.mode))
+                        Text(best(r, b.ex.mode))
                         if b.ex.mode == .cardio && !(r.speed + r.grade).isEmpty { Text([r.speed.isEmpty ? "" : r.speed + " км/год", r.grade.isEmpty ? "" : "нахил " + r.grade + " %"].filter { !$0.isEmpty }.joined(separator: " · ")).font(.subheadline).foregroundStyle(Color.quiet) }
                         if !(r.effort + r.note).isEmpty { Text([r.effort, r.note].filter { !$0.isEmpty }.joined(separator: " · ")).font(.subheadline).foregroundStyle(Color.quiet) }
                     }
@@ -396,7 +417,7 @@ struct ProgressSections: View {
         return Chart {
             ForEach(points) { p in
                 BarMark(x: .value("Тренування", p.id.uuidString), y: .value(metric, p.value), width: .ratio(0.72))
-                    .foregroundStyle(LinearGradient.glow).opacity(active == nil || active?.id == p.id ? 1 : 0.35).cornerRadius(6)
+                    .foregroundStyle(Color.plot).opacity(active == nil || active?.id == p.id ? 1 : 0.35).cornerRadius(4)
                     .accessibilityLabel(p.source.stamp("d MMMM yyyy")).accessibilityValue(ua((p.value * 10).rounded() / 10))
             }
         }
@@ -411,10 +432,10 @@ struct ProgressSections: View {
             if points.count > 1 { RuleMark(y: .value("Найбільше", top)).lineStyle(StrokeStyle(lineWidth: 1.5, dash: [4, 4])).foregroundStyle(Color.record) }
             ForEach(points) { p in
                 if points.count > 1 {
-                    AreaMark(x: .value("Дата", p.source.start), yStart: .value("Низ", floor), yEnd: .value(metric, p.value)).foregroundStyle(LinearGradient(colors: [Color.brand.opacity(0.55), Color.brand.opacity(0.02)], startPoint: .top, endPoint: .bottom))
-                    LineMark(x: .value("Дата", p.source.start), y: .value(metric, p.value)).foregroundStyle(Color.accentInk).lineStyle(StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
+                    AreaMark(x: .value("Дата", p.source.start), yStart: .value("Низ", floor), yEnd: .value(metric, p.value)).foregroundStyle(LinearGradient(colors: [Color.plot.opacity(0.4), Color.plot.opacity(0.02)], startPoint: .top, endPoint: .bottom))
+                    LineMark(x: .value("Дата", p.source.start), y: .value(metric, p.value)).foregroundStyle(Color.plot).lineStyle(StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
                 }
-                PointMark(x: .value("Дата", p.source.start), y: .value(metric, p.value)).foregroundStyle(p.value == top ? Color.record : Color.accentInk).symbolSize(active?.id == p.id ? 160 : 60)
+                PointMark(x: .value("Дата", p.source.start), y: .value(metric, p.value)).foregroundStyle(p.value == top ? Color.record : Color.plot).symbolSize(active?.id == p.id ? 160 : 60)
             }
         }
         .chartYScale(domain: floor...max(floor + 1, top + (top - floor) * 0.12))

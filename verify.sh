@@ -49,5 +49,13 @@ print(*dict.fromkeys(i for i in ids if i))' "${PHONE:-both}")
   for id in "$@"; do dest+=(-destination "platform=iOS Simulator,id=$id"); xcrun simctl bootstatus "$id" -b >/dev/null; done
   for t in ${ONLY:-}; do dest+=("-only-testing:$t"); done
   rm -rf dist/Takt.xcresult
-  xcodebuild -quiet -project Takt.xcodeproj -scheme Takt "${dest[@]}" -derivedDataPath .build/sim -resultBundlePath dist/Takt.xcresult CODE_SIGNING_ALLOWED=NO test
+  code=0
+  xcodebuild -quiet -project Takt.xcodeproj -scheme Takt "${dest[@]}" -derivedDataPath .build/sim -resultBundlePath dist/Takt.xcresult CODE_SIGNING_ALLOWED=NO test || code=$?
+  # З -quiet причина невдалого тесту не потрапляє в журнал, тому вона береться з результату.
+  if [ "$code" -ne 0 ] && [ -d dist/Takt.xcresult ]; then
+    xcrun xcresulttool get test-results summary --path dist/Takt.xcresult | python3 -c '
+import json, sys
+for f in json.load(sys.stdin).get("testFailures", []): print("TESTFAIL", f.get("testName"), "|", f.get("failureText"))' || true
+  fi
+  [ "$code" -eq 0 ] || exit "$code"
 fi

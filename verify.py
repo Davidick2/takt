@@ -85,6 +85,6 @@ class Verification(unittest.TestCase):
   def lum(s):
    x=[int(s[i:i+2],16)/255 for i in [0,2,4]]
    return sum(c*(v/12.92 if v<=.04045 else ((v+.055)/1.055)**2.4) for c,v in zip([.2126,.7152,.0722],x))
-  for a,b in [('F6F5FC','0C0A17'),('A9A5C4','191628'),('6BBCFF','191628'),('0C0A17','4FA8FF'),('57527A','F1EFF8'),('1257B8','FFFFFF'),('FFFFFF','2F6FEA'),('FFFFFF','D42F4C'),('FFFFFF','0B8157'),('FFFFFF','7A45EE'),('FFFFFF','C4480C'),('F6F5FC','1E4326'),('16132B','CFF0DA')]:
+  for a,b in [('FFFFFF','2A2F35'),('A3A9B0','30363D'),('A3A9B0','1E2227'),('4DB1FF','30363D'),('7CC7FF','2B4A63'),('FFFFFF','0F76D4'),('FFC83D','2A2F35'),('FFFFFF','1F4A33'),('1B1F24','F6F7F9'),('565D66','E6E9EE'),('0B5FAE','F6F7F9'),('0B5FAE','DCEBF8'),('8A5600','FFFFFF'),('1B1F24','CFF0DA')]:
    self.assertGreater((max(lum(a),lum(b))+.05)/(min(lum(a),lum(b))+.05),4.5,a+" "+b)
 if __name__=="__main__":unittest.main(verbosity=2)

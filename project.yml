@@ -47,6 +47,8 @@ targets:
       properties:
         CFBundleDisplayName: Такт
         UILaunchScreen: {}
+        # Щільні панелі без скла, як у звичному журналі тренувань.
+        UIDesignRequiresCompatibility: true
         CFBundleDevelopmentRegion: uk
         CFBundleLocalizations: [uk]
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]

@@ -16,8 +16,8 @@ struct Anatomy: View {
     let back: Bool
     let paint: Paint
     var rest = Color.muscle
-    var skin = Color(red: 0.95, green: 0.95, blue: 0.98)
-    var hair = Color(red: 0.55, green: 0.56, blue: 0.70)
+    var skin = Color(red: 0.93, green: 0.94, blue: 0.95)
+    var hair = Color(red: 0.22, green: 0.24, blue: 0.27)
 
     /// Працюють лише названі групи, яскравість залежить від кількості підходів.
     init(groups: [String: Int], back: Bool = false, on: Color = .strain, off: Color = .muscle, skin: Color? = nil) {
@@ -110,9 +110,9 @@ struct Badge: View {
         case .none, .silver: return .quiet
         case .bronze: return Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? UIColor(red: 0.93, green: 0.66, blue: 0.47, alpha: 1) : UIColor(red: 0.53, green: 0.26, blue: 0.12, alpha: 1) })
         case .gold: return .record
-        case .emerald: return Hue.green.text
+        case .emerald: return .gain
         case .diamond: return .accentInk
-        case .legend: return Hue.violet.text
+        case .legend: return .plot
         }
     }
     var body: some View {
@@ -155,54 +155,6 @@ struct Badge: View {
             } else {
                 c.draw(Text(number).font(.system(size: number.count > 2 ? 19 : 24, weight: .heavy)).foregroundColor(.white), at: .zero)
             }
-        }
-        .accessibilityHidden(true)
-    }
-}
-/// Вогонь серії.
-struct Flame: View {
-    var lit = true
-    private static let shape: Path = {
-        var p = Path()
-        p.move(to: CGPoint(x: 4, y: -50))
-        p.addCurve(to: CGPoint(x: 36, y: 14), control1: CGPoint(x: 10, y: -28), control2: CGPoint(x: 36, y: -16))
-        p.addCurve(to: CGPoint(x: 0, y: 50), control1: CGPoint(x: 36, y: 36), control2: CGPoint(x: 20, y: 50))
-        p.addCurve(to: CGPoint(x: -36, y: 14), control1: CGPoint(x: -20, y: 50), control2: CGPoint(x: -36, y: 36))
-        p.addCurve(to: CGPoint(x: -20, y: -24), control1: CGPoint(x: -36, y: -2), control2: CGPoint(x: -26, y: -12))
-        p.addCurve(to: CGPoint(x: -8, y: -10), control1: CGPoint(x: -16, y: -16), control2: CGPoint(x: -13, y: -12))
-        p.addCurve(to: CGPoint(x: 4, y: -50), control1: CGPoint(x: -10, y: -26), control2: CGPoint(x: -6, y: -40))
-        p.closeSubpath()
-        return p
-    }()
-    var body: some View {
-        Canvas { c, s in
-            let k = min(s.width / 76, s.height / 102)
-            c.translateBy(x: s.width / 2, y: s.height / 2)
-            c.scaleBy(x: k, y: k)
-            func layer(_ size: CGFloat, _ y: CGFloat) -> Path { Self.shape.applying(CGAffineTransform(translationX: 0, y: y).scaledBy(x: size, y: size)) }
-            guard lit else { c.fill(layer(1, 0), with: .color(Color.quiet.opacity(0.45))); return }
-            c.fill(layer(1, 0), with: .linearGradient(Gradient(colors: [Tone(0xFF5A36).color, Tone(0xFF9A1F).color]), startPoint: CGPoint(x: 0, y: -50), endPoint: CGPoint(x: 0, y: 50)))
-            c.fill(layer(0.66, 16), with: .color(Tone(0xFFB52E).color))
-            c.fill(layer(0.36, 31), with: .color(Tone(0xFFE27A).color))
-        }
-        .accessibilityHidden(true)
-    }
-}
-/// Лінія значень із м’якою заливкою під нею.
-struct Spark: View {
-    let values: [Double]
-    var body: some View {
-        Canvas { c, s in
-            guard values.count > 1 else { return }
-            let top = max(1, values.max() ?? 1), step = (s.width - 14) / CGFloat(values.count - 1), height = s.height - 14
-            let points = values.indices.map { CGPoint(x: 7 + CGFloat($0) * step, y: 7 + height * CGFloat(1 - values[$0] / top)) }
-            var line = Path()
-            line.addLines(points)
-            var area = line
-            area.addLine(to: CGPoint(x: 7 + CGFloat(values.count - 1) * step, y: s.height)); area.addLine(to: CGPoint(x: 7, y: s.height)); area.closeSubpath()
-            c.fill(area, with: .linearGradient(Gradient(colors: [Color.brand.opacity(0.65), Color.brand.opacity(0)]), startPoint: .zero, endPoint: CGPoint(x: 0, y: s.height)))
-            c.stroke(line, with: .color(Color.accentInk), style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
-            for p in points { c.fill(Path(ellipseIn: CGRect(x: p.x - 4.5, y: p.y - 4.5, width: 9, height: 9)), with: .color(Color.accentInk)) }
         }
         .accessibilityHidden(true)
     }
@@ -272,22 +224,6 @@ struct Barbell: View {
         return cache.ways[Int((target * 1000).rounded())]
     }
 }
-/// Лінійка відпочинку: риски гаснуть справа наліво.
-struct Ruler: View {
-    let value: Double
-    var color = Color.white
-    var body: some View {
-        Canvas { c, s in
-            let n = 36, step = s.width / CGFloat(n)
-            for i in 0..<n {
-                let h = s.height * (i % 6 == 0 ? 1 : 0.68)
-                let r = CGRect(x: CGFloat(i) * step + step * 0.2, y: (s.height - h) / 2, width: step * 0.55, height: h)
-                c.fill(Path(roundedRect: r, cornerRadius: 2), with: .color(color.opacity(Double(i) < value * Double(n) ? 1 : 0.2)))
-            }
-        }
-        .accessibilityHidden(true)
-    }
-}
 /// Півколо, поділене на частки.
 struct Arc: View {
     struct Part { let share: Double, color: Color }
@@ -305,21 +241,5 @@ struct Arc: View {
             for p in parts where p.share > 0 { arc(from, max(from, from + p.share - 0.012), p.color); from += p.share }
         }
         .accessibilityHidden(true)
-    }
-}
-/// Число з підписом.
-struct Tile: View {
-    let title, value: String
-    var unit = ""
-    var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(title).font(.subheadline).foregroundStyle(Color.quiet)
-            HStack(alignment: .firstTextBaseline, spacing: 5) {
-                Text(value).digits(26)
-                if !unit.isEmpty { Text(unit).font(.subheadline.weight(.semibold)).foregroundStyle(Color.quiet) }
-            }.lineLimit(1).minimumScaleFactor(0.5)
-        }
-        .panel()
-        .accessibilityElement(children: .combine)
     }
 }

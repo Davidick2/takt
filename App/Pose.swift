@@ -27,14 +27,12 @@ struct Pose: View {
         .accessibilityElement(children: .ignore).accessibilityLabel(e.name)
     }
 }
-/// Кругла картинка вправи для списків.
+/// Мала фігура вправи для списків, просто на тлі екрана.
 struct Portrait: View {
     let e: Exercise
     var size: CGFloat = 46
     var body: some View {
-        Pose(e: e).padding(size * 0.05).frame(width: size, height: size)
-            .background(Color.stage, in: Circle()).clipShape(Circle()).overlay(Circle().strokeBorder(Color.line, lineWidth: 1))
-            .accessibilityHidden(true)
+        Pose(e: e).frame(width: size, height: size).accessibilityHidden(true)
     }
 }
 
@@ -82,8 +80,9 @@ struct Demo: View {
                 .aspectRatio(4 / 3, contentMode: .fit)
                 .overlay(alignment: .bottomTrailing) {
                     if reel != nil {
-                        Image(systemName: playing ? "pause.fill" : "play.fill").font(.headline).foregroundStyle(.white)
-                            .frame(width: 44, height: 44).background(Color.ink.opacity(0.75), in: Circle()).padding(12)
+                        Image(systemName: playing ? "pause.fill" : "play.fill").font(.caption).foregroundStyle(.white)
+                            .frame(width: 24, height: 24).background(Color.brand, in: Circle()).padding(.horizontal, 10).padding(.vertical, 7)
+                            .background(Color(red: 0.80, green: 0.91, blue: 1), in: RoundedRectangle(cornerRadius: 10)).padding(12)
                     }
                 }
                 .contentShape(Rectangle())
@@ -94,6 +93,7 @@ struct Demo: View {
                 Text("Показано схожу вправу: " + near.name).font(.subheadline).foregroundStyle(Color.ink).padding(12)
             }
         }
+        .background(.white).clipShape(RoundedRectangle(cornerRadius: 16)).overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(Color.line, lineWidth: 1))
         .onAppear {
             if reel == nil, let url = Moves.movie(e) { reel = Reel(url) }
             playing = reel != nil && !still
