@@ -169,7 +169,7 @@ extension View {
     }
     /// М’яке світло під фігурою на кольоровій картці.
     func lit() -> some View {
-        background { Circle().fill(RadialGradient(colors: [.white.opacity(0.34), .white.opacity(0)], center: .center, startRadius: 0, endRadius: 90)).scaleEffect(1.25) }
+        background { EllipticalGradient(colors: [.white.opacity(0.42), .white.opacity(0.16), .white.opacity(0)], center: .center, startRadiusFraction: 0, endRadiusFraction: 0.5).scaleEffect(1.2) }
     }
     /// Рядок списку просто на тлі екрана.
     func plainRow() -> some View { listRowBackground(Color.base).listRowSeparator(.hidden) }
@@ -218,6 +218,8 @@ func shifted(_ date: Date, _ n: Int) -> Date { calendar.date(byAdding: .day, val
 func weekday(_ d: Date) -> Int { (calendar.component(.weekday, from: d) + 5) % 7 + 1 }
 /// Ціле число з розділеними тисячами, наприклад «12 480».
 func grouped(_ n: Double) -> String { n.rounded().formatted(.number.precision(.fractionLength(0)).locale(Locale(identifier: "uk_UA"))) }
+/// Нерозривні пропуски, щоб число не відривалося від свого слова.
+func solid(_ s: String) -> String { s.replacingOccurrences(of: " ", with: "\u{00A0}") }
 func signed(_ n: Double) -> String { (n > 0 ? "+" : (n < 0 ? "−" : "±")) + ua(abs(n)) }
 /// Українська форма слова після числа.
 func plural(_ n: Int, _ one: String, _ few: String, _ many: String) -> String {

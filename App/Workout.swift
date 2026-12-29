@@ -237,7 +237,7 @@ struct Workout: View {
             let same = number(proposed?.kg ?? "") == number(r.kg)
             let base = template(a, b, r, n), aim = same ? proposed ?? base : base
             let before = "Минулого разу " + (old?.result(b.ex.mode) ?? "—")
-            let range = [Mode.time, .cardio].contains(b.ex.mode) || r.kind == "W" ? "" : "Діапазон \(r.low)–\(r.high) · відпочинок " + clock(r.rest)
+            let range = [Mode.time, .cardio].contains(b.ex.mode) || r.kind == "W" ? "" : solid("Діапазон \(r.low)–\(r.high)") + " · " + solid("відпочинок " + clock(r.rest))
             let disks = b.ex.gear == "Штанга" && b.ex.mode == .load ? Barbell.side(aim.kg, s.db) : nil
             VStack(alignment: .leading, spacing: 10) {
                 HStack(alignment: .center, spacing: 4) {

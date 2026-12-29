@@ -371,7 +371,14 @@ struct ExercisePage: View {
         if rows.isEmpty { Text("Рекорди з’являться після першого виконання цієї вправи.").foregroundStyle(Color.quiet).plainRow() }
         else {
             heading("Особисті рекорди")
-            ForEach(top(past, rows), id: \.0) { r in LabeledContent(r.0, value: r.1).monospacedDigit().listRowBackground(Color.base).listRowSeparatorTint(Color.line) }
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 12, alignment: .top)], spacing: 12) {
+                ForEach(top(past, rows), id: \.0) { r in
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(r.1).digits(32).lineLimit(1).minimumScaleFactor(0.5)
+                        Text(r.0).font(.subheadline.weight(.medium)).foregroundStyle(Color.quiet).lineLimit(2, reservesSpace: true)
+                    }.slab(16).accessibilityElement(children: .combine)
+                }
+            }.plainRow()
         }
     }
     func top(_ past: [Block], _ rows: [Row]) -> [(String, String)] {
@@ -391,16 +398,19 @@ struct ExercisePage: View {
         if list.isEmpty { Text("Ця вправа ще не виконувалась. Після першого тренування тут з’являться всі підходи.").foregroundStyle(Color.quiet).plainRow() }
         ForEach(list) { a in
             NavigationLink { Detail(session: a) } label: {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(a.plan.title).font(.headline)
-                    Text(a.stamp("EEEE, d MMMM yyyy")).font(.subheadline).foregroundStyle(Color.quiet)
-                    ForEach(a.plan.blocks.filter { $0.ex.key == e.key }) { b in
-                        ForEach(b.working) { r in
-                            HStack(spacing: 14) { Text("\((b.working.firstIndex { $0.id == r.id } ?? 0) + 1)").bold().frame(minWidth: 16); Text(best(r, e.mode)) }
+                HStack(alignment: .top, spacing: 14) {
+                    RoundedRectangle(cornerRadius: 3).fill(Hue.of(a.original).mark).frame(width: 6)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(a.stamp("d MMMM yyyy")).poster(22)
+                        Text(a.plan.title).font(.subheadline).foregroundStyle(Color.quiet)
+                        ForEach(a.plan.blocks.filter { $0.ex.key == e.key }) { b in
+                            ForEach(b.working) { r in
+                                HStack(spacing: 14) { Text("\((b.working.firstIndex { $0.id == r.id } ?? 0) + 1)").foregroundStyle(Color.quiet).frame(minWidth: 16); Text(best(r, e.mode)).fontWeight(.semibold) }
+                            }
                         }
                     }
-                }.monospacedDigit()
-            }.listRowBackground(Color.base).listRowSeparatorTint(Color.line)
+                }.monospacedDigit().padding(.vertical, 6)
+            }.listRowBackground(Color.base).listRowSeparator(.hidden)
         }
     }
     @ViewBuilder var swaps: some View {

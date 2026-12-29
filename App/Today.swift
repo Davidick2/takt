@@ -140,7 +140,7 @@ struct Today: View {
     func summary(_ strength: Int, _ count: Int, _ walk: Int) -> String {
         var parts = [plural(strength, "силова вправа", "силові вправи", "силових вправ"), sets(count)]
         if walk > 0 { parts.append("\(walk) хв ходьби") }
-        return parts.joined(separator: " · ")
+        return parts.map(solid).joined(separator: " · ")
     }
     var welcome: some View {
         VStack(alignment: .leading, spacing: 12) {

@@ -612,6 +612,7 @@
     "вправа" : { "localizations" : { "uk" : { "stringUnit" : { "state" : "translated", "value" : "вправа" } } } },
     "вправи" : { "localizations" : { "uk" : { "stringUnit" : { "state" : "translated", "value" : "вправи" } } } },
     "вчора" : { "localizations" : { "uk" : { "stringUnit" : { "state" : "translated", "value" : "вчора" } } } },
+    "відпочинок " : { "localizations" : { "uk" : { "stringUnit" : { "state" : "translated", "value" : "відпочинок " } } } },
     "день" : { "localizations" : { "uk" : { "stringUnit" : { "state" : "translated", "value" : "день" } } } },
     "дні" : { "localizations" : { "uk" : { "stringUnit" : { "state" : "translated", "value" : "дні" } } } },
     "днів" : { "localizations" : { "uk" : { "stringUnit" : { "state" : "translated", "value" : "днів" } } } },
