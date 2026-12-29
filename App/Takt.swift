@@ -51,7 +51,7 @@ struct Resume: View {
     var body: some View {
         Button(action: open) {
             HStack(spacing: 12) {
-                Mark(progress: progress, color: .ink, track: Color.ink.opacity(0.25))
+                if let e = a.current?.ex { Pose(e: e).frame(width: 50, height: 50).accessibilityHidden(true) } else { Mark(progress: progress, color: .white, track: .white.opacity(0.3)) }
                 VStack(alignment: .leading, spacing: 1) {
                     Text(a.current?.ex.name ?? a.plan.title).font(.subheadline.bold()).lineLimit(1)
                     Text(nextLabel(a)).font(.subheadline).lineLimit(1)
@@ -64,9 +64,11 @@ struct Resume: View {
                     }
                 }
             }
-            .foregroundStyle(Color.ink)
-            .padding(.horizontal, 16).frame(minHeight: 60)
-            .background(Hue.of(a.original).fill, in: RoundedRectangle(cornerRadius: 20))
+            .foregroundStyle(.white)
+            .padding(.horizontal, 14).frame(minHeight: 62)
+            .background(Hue.of(a.original).paint, in: RoundedRectangle(cornerRadius: 20))
+            .overlay(alignment: .bottomLeading) { Track(value: progress, style: Color.white, height: 4, back: .white.opacity(0.25)).padding(.horizontal, 20).padding(.bottom, 5) }
+            .overlay(RoundedRectangle(cornerRadius: 20).strokeBorder(.white.opacity(0.25), lineWidth: 1))
             .padding(.horizontal, 12).padding(.vertical, 6)
         }
         .buttonStyle(.plain)

@@ -1,0 +1,23 @@
+<!doctype html><meta charset="utf-8"><script type="module">
+import{load}from'./rig.js';import{Stage}from'./render.js';
+const post=(n,b)=>fetch('/'+n,{method:'POST',body:b});
+try{
+const rig=await load();rig.rest();
+const q=new URLSearchParams(location.search);let paint=null;
+const st=new Stage(560,860);
+if(q.get('m')){const m=await import('./muscles.js');const t0=performance.now();paint=q.get('m')==='r'?await m.read(rig,'muscle.bin',2048):m.bake(rig,+(q.get('size')||1024));if(q.get('save'))await post('muscle.bin',m.pack(paint));st.alb=st.texture(null,paint.size,paint.albedo(q.get('hi')?JSON.parse(q.get('hi')):{}),true);st.hgt=st.texture(null,paint.size,paint.height,false);console.log('bake',performance.now()-t0)}
+else{st.alb=st.texture(null,1,new Uint8Array([215,215,218,255]),true);st.hgt=st.texture(null,1,new Float32Array([0]),false)}
+const v=[],F=1.2;for(const x of rig.verts){const i=x.i*3;v.push(rig.pos[i],rig.pos[i+1],rig.pos[i+2],rig.nrm[i],rig.nrm[i+1],rig.nrm[i+2],x.uv[0],x.uv[1],.8,.8,.8,.2)}
+const n=rig.verts.length,L=3;for(const[a,b]of[[-L,-L],[L,-L],[L,L],[-L,L]])v.push(a,0,b,0,1,0,-1,0,1,1,1,0);
+const idx=new Uint32Array([...rig.tris,n,n+2,n+1,n,n+3,n+2]),vert=new Float32Array(v);
+const views=(q.get('v')||'0,40,90,140,180').split(',').map(Number),out=new OffscreenCanvas(560*views.length,860),c=out.getContext('2d');
+const y=+(q.get('y')||.92),d=+(q.get('d')||4.6),x0=+(q.get('x')||0);
+const t0=performance.now();
+views.forEach((a,i)=>{const r=a*Math.PI/180;c.drawImage(st.draw(vert,idx,{eye:[x0+Math.sin(r)*d,y+.15,Math.cos(r)*d],at:[x0,y,0],fov:.46},{samples:24}),i*560,0)});
+await post((q.get('n')||'rest')+'.png',await out.convertToBlob({type:'image/png'}));
+const j={gpu:st.gpu,ms:performance.now()-t0,verts:n,tris:rig.tris.length/3};
+for(const b of rig.bones)if(/\.L$|spine|root|neck0|^head/.test(b.n)&&!/finger[2-5]|toe|oris|oculi|orbic|levator|tempor|risor|tongue|metacarpal|special|eye/.test(b.n))j[b.n]=b.h.map(x=>+x.toFixed(3));
+await post((q.get('n')||'rest')+'.json',JSON.stringify(j).replace(/"(\S+?)":\[/g,'\n$1:['));document.title='done';
+}catch(e){await post('error.txt',String(e.stack||e))}
+await post('done.txt','ok');
+</script>

@@ -147,7 +147,7 @@ final class CoreTests: XCTestCase {
     func testResources() {
         for e in Exercise.all {
             XCTAssertGreaterThanOrEqual(e.guide.steps.count,3,e.id); XCTAssertFalse(e.guide.mistakes.isEmpty,e.id)
-            XCTAssertNotNil(e.figure,e.id)
+            XCTAssertEqual(e.clip,e.id)
         }
     }
     func testStreakSkipsUnfinishedWeek() {

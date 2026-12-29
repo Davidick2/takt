@@ -7,6 +7,7 @@ struct History: View {
     @State private var date = ""
     @State private var months = 6
     @State private var part = 0
+    @Environment(\.dynamicTypeSize) private var size
     var body: some View {
         List {
             Section {
@@ -35,7 +36,21 @@ struct History: View {
                 }
             }.card().listRowSeparator(.hidden)
         }
-        if date.isEmpty && !items.isEmpty { Section { overview }.card() }
+        if date.isEmpty && !items.isEmpty {
+            let streak = s.db.streak(now: .now, calendar: calendar)
+            if streak > 0 {
+                Section {
+                    HStack(spacing: 14) {
+                        Flame().frame(width: 44, height: 56)
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text("Серія " + plural(streak, "тиждень", "тижні", "тижнів")).font(.title2.weight(.black)).monospacedDigit()
+                            Text("Щотижня за планом. Дні відпочинку не рахуються як пропуск.").font(.subheadline)
+                        }
+                    }.foregroundStyle(.white).padding(.vertical, 4).accessibilityElement(children: .combine)
+                }.listRowBackground(LinearGradient.fire)
+            }
+            Section { overview }.card()
+        }
         let months = Dictionary(grouping: items) { $0.stamp("yyyy-MM") }
         ForEach(months.keys.sorted(by: >), id: \.self) { key in
             Section {
@@ -62,11 +77,11 @@ struct History: View {
                 Text(grouped(now)).digits(32)
                 Text("кг").font(.headline).foregroundStyle(Color.quiet)
                 Spacer(minLength: 4)
-                if let change { Label("\(abs(change)) %", systemImage: change < 0 ? "arrow.down.right" : "arrow.up.right").font(.headline).foregroundStyle(change < 0 ? Color.quiet : Color.accentInk).monospacedDigit() }
+                if let change { Label("\(abs(change)) %", systemImage: change < 0 ? "arrow.down.right" : "arrow.up.right").font(.headline).foregroundStyle(change < 0 ? Color.quiet : Color.gain).monospacedDigit() }
             }.lineLimit(1).minimumScaleFactor(0.6)
             HStack(alignment: .bottom, spacing: 8) {
                 ForEach(weeks.indices, id: \.self) { i in
-                    RoundedRectangle(cornerRadius: 6).fill(i < 4 ? Color.quiet.opacity(0.35) : Color.mintInk).frame(maxWidth: .infinity).frame(height: max(5, 96 * weeks[i] / top))
+                    RoundedRectangle(cornerRadius: 8).fill(i < 4 ? AnyShapeStyle(Color.quiet.opacity(0.35)) : AnyShapeStyle(LinearGradient.glow)).frame(maxWidth: .infinity).frame(height: max(5, 96 * weeks[i] / top))
                 }
             }.frame(height: 96, alignment: .bottom).padding(.top, 4)
             HStack { Text("попередні 4").frame(maxWidth: .infinity); Text("останні 4").frame(maxWidth: .infinity) }.font(.caption).foregroundStyle(Color.quiet)
@@ -76,21 +91,26 @@ struct History: View {
         .accessibilityLabel("Обсяг за 4 тижні " + grouped(now) + " кг" + (change.map { ", " + signed(Double($0)) + " % до попередніх чотирьох" } ?? ""))
     }
     func card(_ a: Session) -> some View {
-        let stars = s.book[a.id]?.count ?? 0
+        let stars = s.book[a.id]?.count ?? 0, worked = Dictionary(a.plan.blocks.filter { $0.ex.mode != .cardio }.map { ($0.ex.muscle, $0.working.count) }, uniquingKeysWith: +)
         return VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .top, spacing: 14) {
                 VStack(spacing: 0) { Text(a.stamp("d")).digits(22); Text(a.stamp("EE").lowercased()).font(.caption.weight(.semibold)) }
-                    .foregroundStyle(Color.ink).frame(width: 56, height: 58).background(Hue.of(a.original).fill, in: RoundedRectangle(cornerRadius: 14))
+                    .foregroundStyle(.white).frame(width: 58, height: 64).background(Hue.of(a.original).paint, in: RoundedRectangle(cornerRadius: 16))
                     .dynamicTypeSize(...DynamicTypeSize.xLarge).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(a.plan.title).font(.title3.bold())
+                    Text(a.plan.title).font(.title3.weight(.heavy))
                     Text(a.stamp("EEEE, d MMMM · HH:mm")).font(.subheadline).foregroundStyle(Color.quiet)
                     Flow(spacing: 12) {
                         Text(duration(a.elapsed(.now)) + " · " + grouped(a.volume) + " кг")
                         if stars > 0 { Label("\(stars)", systemImage: "trophy.fill").foregroundStyle(Color.record).accessibilityLabel("Рекордів \(stars)") }
                     }.font(.subheadline.weight(.semibold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.75)
                 }
+                if !size.isAccessibilitySize && !worked.isEmpty { Spacer(minLength: 0); Anatomy(groups: worked, back: Anatomy.turned(worked)).frame(width: 40, height: 80) }
             }
+            HStack(spacing: -8) {
+                ForEach(a.plan.blocks.prefix(6)) { b in Portrait(e: b.ex, size: 46) }
+                if a.plan.blocks.count > 6 { Text("+\(a.plan.blocks.count - 6)").font(.headline.weight(.heavy)).monospacedDigit().foregroundStyle(Color.quiet).padding(.leading, 16) }
+            }.accessibilityHidden(true)
             ForEach(a.plan.blocks) { b in
                 HStack(alignment: .firstTextBaseline) {
                     Text("\(b.rows.filter { $0.kind != "W" }.count) × " + b.ex.name).fixedSize(horizontal: false, vertical: true)
@@ -123,11 +143,11 @@ struct History: View {
         }.padding(.vertical, 4)
     }
     func cell(_ date: Date, _ n: Int, _ marked: [String: [Session]]) -> some View {
-        let key = day(date), titles = marked[key]?.map(\.plan.title).joined(separator: ", "), hue = marked[key]?.first.map { Hue.of($0.original) }
+        let key = day(date), titles = marked[key]?.map(\.plan.title).joined(separator: ", ")
         return Button { self.date = key; part = 0 } label: {
             Text("\(n)").font(.body.weight(titles != nil ? .bold : .regular)).monospacedDigit().dynamicTypeSize(...DynamicTypeSize.xxLarge)
                 .foregroundStyle(titles != nil ? Color.ink : Color.words)
-                .frame(width: 38, height: 38).background(hue?.fill ?? .clear, in: Circle())
+                .frame(width: 38, height: 38).background { if titles != nil { Circle().fill(LinearGradient.sun) } }
                 .overlay(Circle().stroke(calendar.isDateInToday(date) ? Color.words : .clear, lineWidth: 2))
                 .frame(maxWidth: .infinity).frame(height: 44).contentShape(Rectangle())
         }
@@ -152,14 +172,14 @@ struct Detail: View {
         List {
             Section {
                 VStack(alignment: .leading, spacing: 10) {
-                    if summary { HStack { Mark(color: .ink, track: Color.ink.opacity(0.25)); Text("Записано").font(.headline) } }
+                    if summary { HStack { Mark(color: .white, track: .white.opacity(0.3)); Text("Записано").font(.headline) } }
                     HStack(alignment: .top, spacing: 8) {
                         VStack(alignment: .leading, spacing: 4) {
-                            Text(a.plan.title).font(.largeTitle.weight(.heavy)).fixedSize(horizontal: false, vertical: true)
+                            Text(a.plan.title).font(.largeTitle.weight(.black)).fixedSize(horizontal: false, vertical: true)
                             Text(a.stamp("EEEE, d MMMM yyyy · HH:mm")).font(.subheadline.weight(.medium))
                         }
                         Spacer(minLength: 0)
-                        if !size.isAccessibilitySize { Anatomy(groups: worked, back: Anatomy.turned(worked), on: .ink, off: Color.ink.opacity(0.16)).frame(width: 52, height: 116) }
+                        if !size.isAccessibilitySize { Anatomy(groups: worked, back: Anatomy.turned(worked), on: .white, off: .white.opacity(0.26), skin: .white.opacity(0.24)).frame(width: 84, height: 168) }
                     }
                     Flow(spacing: 20) {
                         figure("Тривалість", duration(a.elapsed(.now)))
@@ -169,11 +189,11 @@ struct Detail: View {
                     if summary && !s.metrics.isEmpty { Label(s.metrics, systemImage: "heart") }
                     if !a.mood.isEmpty { Text("Самопочуття: " + a.mood) }
                     if !a.note.isEmpty { Text("Наступного разу: " + a.note) }
-                }.foregroundStyle(Color.ink).padding(.vertical, 6)
-            }.listRowBackground(Hue.of(a.original).fill)
+                }.foregroundStyle(.white).padding(.vertical, 6)
+            }.listRowBackground(Hue.of(a.original).paint)
             Section {
                 if diff.matched > 0 {
-                    Text(signed(diff.volume) + " кг · " + signed(Double(diff.reps)) + " повт.").font(.title2.weight(.heavy)).monospacedDigit().foregroundStyle(diff.volume > 0 || diff.reps > 0 ? Color.accentInk : Color.words).accessibilityIdentifier("delta")
+                    Text(signed(diff.volume) + " кг · " + signed(Double(diff.reps)) + " повт.").font(.title2.weight(.heavy)).monospacedDigit().foregroundStyle(diff.volume > 0 || diff.reps > 0 ? Color.gain : Color.words).accessibilityIdentifier("delta")
                     Text(diff.matched == diff.changes.count ? "Порівняно з попереднім виконанням кожної вправи." : "Порівняно \(diff.matched) із \(diff.changes.count) вправ. Решта виконана вперше.").font(.subheadline).foregroundStyle(Color.quiet)
                 } else { Text("Перше виконання цих вправ. Воно стане базою для порівняння.").foregroundStyle(Color.quiet) }
                 DisclosureGroup("Як рахується обсяг") {
@@ -184,7 +204,7 @@ struct Detail: View {
                 Section("Відзнаки") {
                     ForEach(stars) { r in
                         HStack(spacing: 12) {
-                            Image(systemName: "trophy.fill").foregroundStyle(Color.ink).frame(width: 38, height: 38).background(Color(red: 0.96, green: 0.74, blue: 0.38), in: Circle())
+                            Image(systemName: "trophy.fill").foregroundStyle(Color.ink).frame(width: 44, height: 44).background(LinearGradient.gold, in: Circle())
                             VStack(alignment: .leading) { Text(r.name); Text(r.title).font(.subheadline).foregroundStyle(Color.quiet) }
                             Spacer()
                             Text(r.value).font(.headline).monospacedDigit().foregroundStyle(Color.record)
@@ -234,7 +254,7 @@ struct Detail: View {
             }
             if s.db.tips { advice(b) }
         } header: {
-            HStack(spacing: 10) { Pose(e: b.ex, single: true).frame(width: 44, height: 40).accessibilityHidden(true); Text(b.ex.name).font(.headline).foregroundStyle(Color.words).textCase(nil) }
+            HStack(spacing: 10) { Portrait(e: b.ex, size: 52); Text(b.ex.name).font(.headline).foregroundStyle(Color.words).textCase(nil) }
         } footer: {
             if let c, c.before != nil { Text(signed(c.volume) + " кг · " + signed(Double(c.reps)) + " повт.").monospacedDigit() }
         }.card()
@@ -343,7 +363,7 @@ struct ProgressSections: View {
                 ForEach(groups.sorted { ($0.value, $1.key) > ($1.value, $0.key) }, id: \.key) { g in
                     VStack(spacing: 6) {
                         HStack { Text(g.key); Spacer(); Text(sets(g.value)).font(.subheadline.weight(.semibold)).monospacedDigit() }
-                        ProgressView(value: Double(g.value), total: Double(max(1, groups.values.max() ?? 1))).tint(Color.accentInk).accessibilityHidden(true)
+                        Track(value: Double(g.value) / Double(max(1, groups.values.max() ?? 1)), style: Color.strain)
                     }.padding(.vertical, 2).accessibilityElement(children: .combine)
                 }
             } header: { Text("Робочі підходи за основними м’язами") } footer: { Text("Підхід зараховується лише основній групі вправи. Допоміжні м’язи не додаються.") }.card()
@@ -364,7 +384,7 @@ struct ProgressSections: View {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text(p.value >= 1000 ? grouped(p.value) : ua((p.value * 10).rounded() / 10)).digits(34)
                     Spacer(minLength: 4)
-                    if p.id != first.id { Text(signed(change)).font(.headline).monospacedDigit().foregroundStyle(change > 0 ? Color.accentInk : Color.quiet).accessibilityLabel("Зміна від початку періоду " + signed(change)) }
+                    if p.id != first.id { Text(signed(change)).font(.headline).monospacedDigit().foregroundStyle(change > 0 ? Color.gain : Color.quiet).accessibilityLabel("Зміна від початку періоду " + signed(change)) }
                 }.lineLimit(1).minimumScaleFactor(0.6)
                 Text(unit + " · " + p.source.stamp("d MMMM yyyy")).font(.subheadline).foregroundStyle(Color.quiet)
             }
@@ -376,7 +396,7 @@ struct ProgressSections: View {
         return Chart {
             ForEach(points) { p in
                 BarMark(x: .value("Тренування", p.id.uuidString), y: .value(metric, p.value), width: .ratio(0.72))
-                    .foregroundStyle(active == nil || active?.id == p.id ? Color.accentInk : Color.accentInk.opacity(0.35)).cornerRadius(5)
+                    .foregroundStyle(LinearGradient.glow).opacity(active == nil || active?.id == p.id ? 1 : 0.35).cornerRadius(6)
                     .accessibilityLabel(p.source.stamp("d MMMM yyyy")).accessibilityValue(ua((p.value * 10).rounded() / 10))
             }
         }
@@ -385,15 +405,19 @@ struct ProgressSections: View {
         .frame(height: 220)
     }
     func chart(_ points: [Sample]) -> some View {
-        let active = chosen(points), top = points.map(\.value).max() ?? 0
+        let active = chosen(points), top = points.map(\.value).max() ?? 0, least = points.map(\.value).min() ?? 0
+        let zero = !["Вага", "1ПМ"].contains(metric), floor = zero ? 0 : max(0, least - max(2.5, (top - least) * 0.25))
         return Chart {
             if points.count > 1 { RuleMark(y: .value("Найбільше", top)).lineStyle(StrokeStyle(lineWidth: 1.5, dash: [4, 4])).foregroundStyle(Color.record) }
             ForEach(points) { p in
-                if points.count > 1 { LineMark(x: .value("Дата", p.source.start), y: .value(metric, p.value)).foregroundStyle(Color.accentInk).lineStyle(StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round)) }
+                if points.count > 1 {
+                    AreaMark(x: .value("Дата", p.source.start), yStart: .value("Низ", floor), yEnd: .value(metric, p.value)).foregroundStyle(LinearGradient(colors: [Color.brand.opacity(0.55), Color.brand.opacity(0.02)], startPoint: .top, endPoint: .bottom))
+                    LineMark(x: .value("Дата", p.source.start), y: .value(metric, p.value)).foregroundStyle(Color.accentInk).lineStyle(StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
+                }
                 PointMark(x: .value("Дата", p.source.start), y: .value(metric, p.value)).foregroundStyle(p.value == top ? Color.record : Color.accentInk).symbolSize(active?.id == p.id ? 160 : 60)
             }
         }
-        .chartYScale(domain: .automatic(includesZero: !["Вага", "1ПМ"].contains(metric)))
+        .chartYScale(domain: floor...max(floor + 1, top + (top - floor) * 0.12))
         .chartXSelection(value: $selection)
         .chartXAxis { AxisMarks(values: .automatic(desiredCount: 4)) { v in AxisGridLine(); AxisValueLabel { if let d = v.as(Date.self) { Text(label(d, "d.MM")) } } } }
         .frame(height: 220)

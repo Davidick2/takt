@@ -91,7 +91,7 @@ struct WatchWorkout: View {
                 if let date = a.deadline, a.pause == nil { rest(date) }
                 if a.pause != nil {
                     Text("Пауза").font(.headline)
-                    Button("Продовжити") { var x = a; x.toggle(.now); r.post(x) }.tint(.mint)
+                    Button("Продовжити") { var x = a; x.toggle(.now); r.post(x) }.tint(Color.brand)
                 } else if let b = a.current, let j = a.next { set(b, j) }
                 else { Text("Усі підходи закрито") }
                 if !r.error.isEmpty { Text(r.error).font(.footnote).foregroundStyle(.orange) }
@@ -108,7 +108,7 @@ struct WatchWorkout: View {
     func rest(_ date: Date) -> some View {
         VStack(spacing: 2) {
             TimelineView(.periodic(from: .now, by: 1)) { t in
-                Text(clock(a.left(t.date))).font(.system(size: 40, weight: .heavy).width(.expanded).monospacedDigit()).lineLimit(1).minimumScaleFactor(0.6).foregroundStyle(.mint)
+                Text(clock(a.left(t.date))).font(.system(size: 40, weight: .heavy).width(.expanded).monospacedDigit()).lineLimit(1).minimumScaleFactor(0.6).foregroundStyle(Color.brand)
                     .onChange(of: a.left(t.date), initial: true) { _, v in
                         if v == 0 && r.signalled != date { r.signalled = date; WKInterfaceDevice.current().play(.notification) }
                     }
@@ -133,17 +133,17 @@ struct WatchWorkout: View {
         return VStack(spacing: 4) {
             Text(b.ex.name).font(.headline).multilineTextAlignment(.center)
             HStack(spacing: 3) {
-                ForEach(b.rows) { x in Capsule().fill(x.done ? Color.mint : (x.id == b.rows[j].id ? Color.white : Color.gray.opacity(0.4))).frame(height: 4) }
+                ForEach(b.rows) { x in Capsule().fill(x.done ? Color.brand : (x.id == b.rows[j].id ? Color.white : Color.gray.opacity(0.4))).frame(height: 4) }
             }.accessibilityElement(children: .ignore).accessibilityLabel("Виконано \(b.rows.filter(\.done).count) із \(b.rows.count)")
             Text("Минуле " + (b.previous(j, in: r.local.state.previous[b.ex.key])?.result(b.ex.mode) ?? "—")).font(.footnote).foregroundStyle(.secondary)
             Button { field = (field + 1) % list.count; focus = true } label: {
-                VStack(spacing: 0) { Text(row.result(b.ex.mode)).font(.system(size: 26, weight: .heavy).width(.expanded).monospacedDigit()).lineLimit(1).minimumScaleFactor(0.5); Text(now.1).font(.footnote).foregroundStyle(.mint) }
+                VStack(spacing: 0) { Text(row.result(b.ex.mode)).font(.system(size: 26, weight: .heavy).width(.expanded).monospacedDigit()).lineLimit(1).minimumScaleFactor(0.5); Text(now.1).font(.footnote).foregroundStyle(Color.brand) }
             }
             .focusable().focused($focus)
             .digitalCrownRotation($crown, from: -100000, through: 100000, by: 1, sensitivity: .low, isContinuous: false, isHapticFeedbackEnabled: true)
             .onChange(of: crown) { old, new in turn(row, now.0, new - old, r.local.state.steps[b.ex.gear] ?? 2.5) }
             Button { check(j) } label: { Image(systemName: "checkmark").font(.title2.bold()).frame(maxWidth: .infinity, minHeight: 44) }
-                .buttonStyle(.borderedProminent).tint(.mint).foregroundStyle(.black).accessibilityLabel("Виконати підхід")
+                .buttonStyle(.borderedProminent).tint(Color.brand).foregroundStyle(.black).accessibilityLabel("Виконати підхід")
         }
         .onAppear { focus = true }
         .onChange(of: b.rows[j].id) { _, _ in draft = nil; field = 0 }
@@ -184,3 +184,4 @@ struct WatchWorkout: View {
         catch { r.error = error.localizedDescription }
     }
 }
+private extension Color { static let brand = Color(red: 79 / 255, green: 168 / 255, blue: 1) }

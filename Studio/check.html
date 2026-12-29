@@ -1,0 +1,8 @@
+<!doctype html><meta charset="utf-8"><script type="module">
+import{catalog}from'./scene.js';const post=(n,b)=>fetch('/'+n,{method:'POST',body:b});
+try{const cat=await catalog(),C=15,W=150,out=new OffscreenCanvas(W*C,Math.ceil(cat.length/C)*(W+112)),c=out.getContext('2d'),bad=[],G=['#7a45ee','#d42f4c','#0b8157','#2f6fea','#332c59'];
+const one=async(e,i)=>{const x=i%C*W,y=Math.floor(i/C)*(W+112);try{const im=await createImageBitmap(await(await fetch(`moves/${e.id}.webp`)).blob());c.fillStyle=G[i%5];c.fillRect(x,y,W,W);c.drawImage(im,x,y,W,W);
+ const v=document.createElement('video');v.muted=true;v.src=URL.createObjectURL(await(await fetch(`moves/${e.id}.mp4`)).blob());await new Promise((r,j)=>{v.onloadeddata=r;v.onerror=()=>j(v.error.message);setTimeout(()=>j('timeout'),15000)});const d=v.duration;v.currentTime=d*.45;await new Promise(r=>v.onseeked=r);c.drawImage(v,x,y+W,W,112);if(v.videoWidth!==800||d<1.5||d>4)bad.push(e.id+' '+v.videoWidth+' '+d);
+ c.fillStyle='#fff';c.font='bold 12px sans-serif';c.fillText(e.id,x+4,y+13)}catch(q){bad.push(e.id+' '+q)}};
+for(let i=0;i<cat.length;i+=8)await Promise.all(cat.slice(i,i+8).map((e,k)=>one(e,i+k)));
+await post('check.png',await out.convertToBlob({type:'image/png'}));await post('check.txt',bad.join('\n')||'all videos play')}catch(e){await post('error.txt',String(e.stack||e))}await post('check.done','ok')</script>

@@ -23,7 +23,11 @@ targets:
       Debug: Settings.xcconfig
       Release: Settings.xcconfig
     sources:
-      - App
+      - path: App
+        excludes: [Moves]
+      - path: App/Moves
+        type: folder
+        buildPhase: resources
       - Shared
       - Live
       - Localizable.xcstrings

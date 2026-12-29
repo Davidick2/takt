@@ -298,7 +298,7 @@ struct Controls: View {
         Button(action: action) {
             Image(systemName: icon).font(main ? .title : .title3)
                 .frame(width: main ? 64 : 44, height: main ? 64 : 44)
-                .background(main ? Color.mintInk : .clear, in: Circle())
+                .background(main ? Color.brand : .clear, in: Circle())
                 .foregroundStyle(main ? Color.ink : Color.words).contentShape(Rectangle())
         }
         .buttonStyle(.plain).disabled(music.blocked.contains("*") || music.blocked.contains(rule)).accessibilityLabel(title)

@@ -58,6 +58,11 @@ class Verification(unittest.TestCase):
   self.assertEqual(26*10+25*8,460)
   x,y=[70*sum(r) for r in [(8,8,6),(8,8,7)]]
   self.assertEqual((x,y,y-x),(1540,1610,70))
+ def test_moves(self):
+  for row in catalog:
+   if len(row)==11:
+    for t,mark in [("mp4",b"ftyp"),("webp",b"WEBP")]:
+     self.assertIn(mark,(Path("App/Moves")/(row[0]+"."+t)).read_bytes()[:16],row[0])
  def test_resources(self):
   for target in ["App","Watch"]:
    data=(Path(target)/"Assets.xcassets/AppIcon.appiconset/Icon.png").read_bytes()
@@ -80,6 +85,6 @@ class Verification(unittest.TestCase):
   def lum(s):
    x=[int(s[i:i+2],16)/255 for i in [0,2,4]]
    return sum(c*(v/12.92 if v<=.04045 else ((v+.055)/1.055)**2.4) for c,v in zip([.2126,.7152,.0722],x))
-  for a,b in [('F4F7F9','0C1013'),('A7B3BC','171D22'),('53E1C1','0C1013'),('FFFFFF','00614F')]:
+  for a,b in [('F6F5FC','0C0A17'),('A9A5C4','191628'),('6BBCFF','191628'),('0C0A17','4FA8FF'),('57527A','F1EFF8'),('1257B8','FFFFFF'),('FFFFFF','2F6FEA'),('FFFFFF','D42F4C'),('FFFFFF','0B8157'),('FFFFFF','7A45EE'),('FFFFFF','C4480C'),('F6F5FC','1E4326'),('16132B','CFF0DA')]:
    self.assertGreater((lum(a)+.05)/(lum(b)+.05),4.5)
 if __name__=="__main__":unittest.main(verbosity=2)

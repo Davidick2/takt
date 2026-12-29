@@ -1,103 +1,107 @@
 import SwiftUI
+import AVFoundation
 import TaktCore
 
-/// Кольори схеми руху.
-struct Look {
-    var trunk = Color.words.opacity(0.8), head = Color.words
-    var moving: Color
-    var gear = Color.quiet.opacity(0.55), handle = Color.quiet, weight = Color.record
-    /// Темна фігура на кольоровій картці.
-    static let onFill = Look(trunk: .ink, head: .ink, moving: .white, gear: Color.ink.opacity(0.4), handle: Color.ink.opacity(0.7), weight: .ink)
-    func draw(_ strokes: [Figure.Stroke], in c: GraphicsContext) {
-        for s in strokes {
-            guard let first = s.points.first else { continue }
-            switch s.kind {
-            case .head, .weight:
-                let box = CGRect(x: first.x - s.radius, y: first.y - s.radius, width: s.radius * 2, height: s.radius * 2)
-                c.fill(Path(ellipseIn: box), with: .color(s.kind == .head ? head : weight))
-            default:
-                var p = Path()
-                p.addLines(s.points.map { CGPoint(x: $0.x, y: $0.y) })
-                let line: (Color, CGFloat)
-                switch s.kind {
-                case .gear: line = (gear, 2.5)
-                case .handle: line = (handle, 3)
-                case .moving: line = (moving, 7)
-                default: line = (trunk, 6)
-                }
-                c.stroke(p, with: .color(line.0), style: StrokeStyle(lineWidth: line.1, lineCap: .round, lineJoin: .round))
-            }
-        }
+/// Готові 3D-кадри й відео вправ із теки Moves.
+enum Moves {
+    private static let cache = NSCache<NSString, UIImage>()
+    static func image(_ e: Exercise) -> UIImage? {
+        guard let id = e.clip else { return nil }
+        if let ready = cache.object(forKey: id as NSString) { return ready }
+        guard let url = file(id, "webp"), let image = UIImage(contentsOfFile: url.path) else { return nil }
+        cache.setObject(image, forKey: id as NSString)
+        return image
     }
+    static func movie(_ e: Exercise) -> URL? { e.clip.flatMap { file($0, "mp4") } }
+    static func file(_ id: String, _ type: String) -> URL? { Bundle.main.url(forResource: id, withExtension: type, subdirectory: "Moves") }
 }
-/// Схема вправи: один кадр для списків або початок і кінець поруч.
+
+/// Людина у вправі на прозорому тлі.
 struct Pose: View {
-    @Environment(\.hue) private var hue
     let e: Exercise
-    var single = false
-    var look: Look?
     var body: some View {
-        let look = self.look ?? Look(moving: hue.text)
-        if let figure = e.figure {
-            Canvas { context, size in
-                let width: CGFloat = single ? 100 : 212, k = min(size.width / width, size.height / 100)
-                context.translateBy(x: (size.width - width * k) / 2, y: (size.height - 100 * k) / 2)
-                context.scaleBy(x: k, y: k)
-                look.draw(figure.gear + (single ? figure.end : figure.start), in: context)
-                guard !single else { return }
-                context.translateBy(x: 112, y: 0)
-                look.draw(figure.gear + figure.end, in: context)
-            }
-            .accessibilityElement()
-            .accessibilityLabel((single ? "Схема руху. " : "Схема руху, початок і кінець. ") + e.name)
-        } else {
-            Image(systemName: "figure.strengthtraining.traditional").resizable().scaledToFit().padding(single ? 8 : 0).foregroundStyle(look.moving)
-                .accessibilityLabel(e.name)
+        Group {
+            if let image = Moves.image(e) { Image(uiImage: image).resizable().scaledToFit() }
+            else { Image(systemName: "figure.strengthtraining.traditional").resizable().scaledToFit().padding(10).foregroundStyle(Color.quiet) }
         }
+        .accessibilityElement(children: .ignore).accessibilityLabel(e.name)
     }
 }
-/// Жива схема: чотири повторення, далі зупинка. Торкання запускає її знову.
-struct Demo: View {
-    @Environment(\.hue) private var hue
-    @Environment(\.accessibilityReduceMotion) private var still
+/// Кругла картинка вправи для списків.
+struct Portrait: View {
     let e: Exercise
-    @State private var began: Date?
-    private let beat = 2.6, reps = 4.0
+    var size: CGFloat = 46
     var body: some View {
-        if let figure = e.figure, !still {
-            Button { began = began == nil ? .now : nil } label: {
-                TimelineView(.animation(minimumInterval: 1 / 30, paused: began == nil)) { t in shape(figure, t.date) }
-                    .overlay(alignment: .bottomTrailing) {
-                        Image(systemName: began == nil ? "play.fill" : "pause.fill").foregroundStyle(Color.words).frame(width: 44, height: 44).background(Color.raised, in: Circle())
-                    }
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Показати рух. " + e.name)
-            .onAppear { began = .now }
-            .task(id: began) {
-                guard began != nil else { return }
-                try? await Task.sleep(for: .seconds(beat * reps))
-                if !Task.isCancelled { began = nil }
-            }
-        } else {
-            VStack(spacing: 6) {
-                Pose(e: e)
-                if e.figure != nil {
-                    HStack { Text("Початок").frame(maxWidth: .infinity); Text("Кінець").frame(maxWidth: .infinity) }.font(.subheadline).foregroundStyle(Color.quiet)
+        Pose(e: e).padding(size * 0.05).frame(width: size, height: size)
+            .background(Color.stage, in: Circle()).clipShape(Circle()).overlay(Circle().strokeBorder(Color.line, lineWidth: 1))
+            .accessibilityHidden(true)
+    }
+}
+
+/// Відео без звуку, яке повторюється без кінця й не зупиняє музику.
+@MainActor final class Reel {
+    let player = AVQueuePlayer()
+    private let looper: AVPlayerLooper
+    init(_ url: URL) {
+        try? AVAudioSession.sharedInstance().setCategory(.ambient, options: [.mixWithOthers])
+        looper = AVPlayerLooper(player: player, templateItem: AVPlayerItem(url: url))
+        player.isMuted = true
+        player.allowsExternalPlayback = false
+        player.preventsDisplaySleepDuringVideoPlayback = false
+    }
+}
+private struct Screen: UIViewRepresentable {
+    final class Surface: UIView {
+        override static var layerClass: AnyClass { AVPlayerLayer.self }
+        var film: AVPlayerLayer? { layer as? AVPlayerLayer }
+    }
+    let player: AVPlayer
+    func makeUIView(context: Context) -> Surface {
+        let v = Surface()
+        v.backgroundColor = .white
+        v.film?.videoGravity = .resizeAspect
+        v.film?.player = player
+        return v
+    }
+    func updateUIView(_ v: Surface, context: Context) { if v.film?.player !== player { v.film?.player = player } }
+}
+/// 3D-показ вправи на білому тлі. За зменшеного руху чекає на дотик.
+struct Demo: View {
+    @Environment(\.accessibilityReduceMotion) private var still
+    @Environment(\.scenePhase) private var phase
+    let e: Exercise
+    @State private var reel: Reel?
+    @State private var playing = false
+    var body: some View {
+        VStack(spacing: 0) {
+            Button { playing.toggle() } label: {
+                ZStack {
+                    Color.white
+                    if let reel { Screen(player: reel.player) } else { Pose(e: e).padding(12) }
                 }
+                .aspectRatio(4 / 3, contentMode: .fit)
+                .overlay(alignment: .bottomTrailing) {
+                    if reel != nil {
+                        Image(systemName: playing ? "pause.fill" : "play.fill").font(.headline).foregroundStyle(.white)
+                            .frame(width: 44, height: 44).background(Color.ink.opacity(0.75), in: Circle()).padding(12)
+                    }
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain).disabled(reel == nil)
+            .accessibilityLabel((playing ? "Зупинити показ руху. " : "Показати рух. ") + e.name)
+            if let id = e.clip, id != e.id, let near = Exercise.all.first(where: { $0.id == id }) {
+                Text("Показано схожу вправу: " + near.name).font(.subheadline).foregroundStyle(Color.ink).padding(12)
             }
         }
-    }
-    private func shape(_ figure: Figure, _ date: Date) -> some View {
-        let time = began.map { max(0, date.timeIntervalSince($0)) } ?? 0
-        let phase = (1 - cos(2 * Double.pi * time / beat)) / 2
-        let strokes = figure.gear + figure.blend(phase), look = Look(moving: hue.text)
-        return Canvas { c, size in
-            let k = min(size.width, size.height) / 100
-            c.translateBy(x: (size.width - 100 * k) / 2, y: (size.height - 100 * k) / 2)
-            c.scaleBy(x: k, y: k)
-            look.draw(strokes, in: c)
+        .onAppear {
+            if reel == nil, let url = Moves.movie(e) { reel = Reel(url) }
+            playing = reel != nil && !still
+            run()
         }
+        .onDisappear { reel?.player.pause() }
+        .onChange(of: playing) { _, _ in run() }
+        .onChange(of: phase) { _, p in if p == .active { run() } }
     }
+    private func run() { if playing { reel?.player.play() } else { reel?.player.pause() } }
 }

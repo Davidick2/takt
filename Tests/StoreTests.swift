@@ -6,6 +6,10 @@ final class StoreTests: XCTestCase {
     var folder = URL.temporaryDirectory
     override func setUp() { folder = URL.temporaryDirectory.appending(path: UUID().uuidString) }
     override func tearDown() { try? FileManager.default.removeItem(at: folder) }
+    /// Кожна вправа каталогу має 3D-кадр і відео в збірці.
+    func testEveryExerciseHasShow() {
+        for e in Exercise.all { XCTAssertNotNil(Moves.image(e), e.id); XCTAssertNotNil(Moves.movie(e), e.id) }
+    }
     var plan: Plan {
         var r = Row(); r.kg = "87,6"; r.reps = "8"; r.rest = 180
         return Plan("Тест", [Block(Exercise.all[0], [r, r.fresh()])])

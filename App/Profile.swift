@@ -14,33 +14,30 @@ struct Profile: View {
     var streak: Int { s.db.streak(now: .now, calendar: calendar) }
     /// Кількість занять, після яких з’являється відзнака за регулярність.
     static let medals = [10, 25, 50, 100, 200, 300, 500]
-    /// Рівень у кільці, яке заповнюється до наступного рівня.
+    /// Відзнака рівня й смуга до наступного.
     var rank: some View {
         let n = s.db.history.count, l = Level(n)
-        return HStack(spacing: 16) {
-            ZStack {
-                Circle().stroke(Color.raised, lineWidth: 9)
-                Circle().trim(from: 0, to: Double(n - l.from) / Double(l.to - l.from)).stroke(Color.accentInk, style: StrokeStyle(lineWidth: 9, lineCap: .round)).rotationEffect(.degrees(-90))
-                Text("\(l.number)").digits(34).lineLimit(1).minimumScaleFactor(0.5).padding(12)
-            }.frame(width: 92, height: 92).padding(4).accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 2) {
-                TextField("Ім’я", text: $s.db.name).font(.title.weight(.heavy))
-                Text("Рівень \(l.number)").font(.headline).foregroundStyle(Color.accentInk)
-                Text("До рівня \(l.number + 1) ще " + plural(l.to - n, "тренування", "тренування", "тренувань")).font(.subheadline).foregroundStyle(Color.quiet)
+        return VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 14) {
+                Badge(tier: Tier(level: l.number)).frame(width: 118, height: 100)
+                VStack(alignment: .leading, spacing: 2) {
+                    TextField("Ім’я", text: $s.db.name, prompt: Text("Ім’я").foregroundStyle(.white.opacity(0.7))).font(.title.weight(.black))
+                    Text("Рівень \(l.number)").font(.title3.weight(.heavy)).monospacedDigit()
+                }
             }
-        }.padding(.vertical, 6)
+            Track(value: Double(n - l.from) / Double(l.to - l.from), style: LinearGradient.sun, height: 14, back: .black.opacity(0.3))
+            Text("До рівня \(l.number + 1) ще " + plural(l.to - n, "тренування", "тренування", "тренувань")).font(.subheadline.weight(.semibold))
+        }.foregroundStyle(.white).padding(.vertical, 8)
     }
+    static let ranks: [Tier] = [.bronze, .silver, .gold, .emerald, .diamond, .legend, .legend]
     var medalRow: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 14) {
-                ForEach(Self.medals, id: \.self) { m in
+            HStack(spacing: 6) {
+                ForEach(Array(zip(Self.medals, Self.ranks)), id: \.0) { m, tier in
                     let on = m <= s.db.history.count
-                    VStack(spacing: 6) {
-                        ZStack {
-                            Image(systemName: on ? "hexagon.fill" : "hexagon").resizable().scaledToFit().foregroundStyle(on ? Color(red: 0.96, green: 0.74, blue: 0.38) : Color.quiet.opacity(0.5))
-                            Text("\(m)").font(.headline.weight(.heavy)).monospacedDigit().foregroundStyle(on ? Color.ink : Color.quiet)
-                        }.frame(width: 62, height: 62)
-                        Text(on ? "отримано" : "ще \(m - s.db.history.count)").font(.caption).foregroundStyle(Color.quiet)
+                    VStack(spacing: 4) {
+                        Badge(tier: on ? tier : .none, number: "\(m)").frame(width: 96, height: 78).opacity(on ? 1 : 0.55)
+                        Text(on ? "отримано" : "ще \(m - s.db.history.count)").font(.caption.weight(.semibold)).foregroundStyle(Color.quiet)
                     }
                     .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                     .accessibilityElement(children: .ignore)
@@ -51,12 +48,15 @@ struct Profile: View {
     }
     var body: some View {
         List {
+            Section { rank }.listRowBackground(Hue.violet.paint)
             Section {
-                rank
+                NavigationLink { Muscles() } label: { muscles }
+            }.card()
+            Section {
                 medalRow
                 LabeledContent("Завершено тренувань", value: "\(s.db.history.count)").monospacedDigit()
                 Stepper(s.db.goal == 0 ? "Ціль на тиждень не задана" : "Ціль на тиждень " + plural(s.db.goal, "день", "дні", "днів"), value: $s.db.goal, in: 0...7)
-                if s.db.goal > 0 { Label(streak > 0 ? "Серія " + plural(streak, "тиждень", "тижні", "тижнів") : "Серія почнеться після першого виконаного тижня", systemImage: "flame").monospacedDigit() }
+                if s.db.goal > 0 { Label(streak > 0 ? "Серія " + plural(streak, "тиждень", "тижні", "тижнів") : "Серія почнеться після першого виконаного тижня", systemImage: "flame.fill").monospacedDigit() }
             } footer: { Text("Рівень і відзнаки ростуть лише від кількості тренувань. Вага на них не впливає, дні відпочинку нічого не скасовують.") }.card()
             Measures()
             Section("Зал та інструменти") {
@@ -75,6 +75,7 @@ struct Profile: View {
                 Button("Повна копія в JSON") { save(true) }
                 ForEach(imports, id: \.id) { x in Button("Відкотити імпорт: \(x.count) занять, \(x.range)") { undo = x.id } }
             } header: { Text("Мої дані") } footer: { Text("Усе зберігається лише на цьому iPhone. Зробіть JSON-копію перед видаленням або перевстановленням застосунку.") }.card()
+            Section { NavigationLink("Використані матеріали") { Credits() } }.card()
         }
         .journal()
         .navigationTitle("Профіль")
@@ -84,6 +85,17 @@ struct Profile: View {
         .confirmationDialog("Видалити заняття цього імпорту?", isPresented: Binding(get: { undo != nil }, set: { if !$0 { undo = nil } }), titleVisibility: .visible, presenting: undo) { id in
             Button("Відкотити імпорт", role: .destructive) { s.db.history.removeAll { $0.batch == id } }
         }
+    }
+    var muscles: some View {
+        let tiers = s.db.muscleSets.mapValues { Tier(sets: $0) }, best = tiers.values.max() ?? .none
+        return HStack(spacing: 14) {
+            HStack(spacing: 2) { Anatomy(tiers: tiers).frame(width: 62, height: 124); Anatomy(tiers: tiers, back: true).frame(width: 62, height: 124) }
+                .padding(8).background(Color.stage, in: RoundedRectangle(cornerRadius: 18))
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Мої м’язи").font(.title3.weight(.heavy))
+                Text(best == .none ? "Кожна група отримає ступінь після першого підходу." : "Найвищий ступінь: " + best.title.lowercased()).font(.subheadline).foregroundStyle(Color.quiet)
+            }
+        }.padding(.vertical, 4).accessibilityElement(children: .combine)
     }
     var imports: [(id: UUID, count: Int, range: String)] {
         Dictionary(grouping: s.db.history.filter { $0.batch != nil }) { $0.batch! }.map { id, list in
@@ -146,6 +158,47 @@ struct Profile: View {
             else { doc.data = Data(("\u{feff}" + s.db.csv()).utf8) }
             export = true
         } catch { s.errorText = error.localizedDescription }
+    }
+}
+/// Ступені всіх груп м’язів.
+struct Muscles: View {
+    @EnvironmentObject var s: Store
+    var body: some View {
+        let done = s.db.muscleSets, tiers = done.mapValues { Tier(sets: $0) }
+        List {
+            Section {
+                HStack(spacing: 0) {
+                    ForEach([false, true], id: \.self) { back in Anatomy(tiers: tiers, back: back).frame(maxWidth: .infinity).frame(height: 330) }
+                }.padding(.vertical, 10).listRowBackground(Color.stage)
+            }
+            Section {
+                ForEach(Library.order.filter { $0 != "Кардіо" }.sorted { (done[$0] ?? 0) > (done[$1] ?? 0) }, id: \.self) { m in
+                    let n = done[m] ?? 0, tier = Tier(sets: n)
+                    HStack(spacing: 12) {
+                        Badge(tier: tier).frame(width: 64, height: 52)
+                        VStack(alignment: .leading, spacing: 5) {
+                            HStack { Text(m).font(.headline); Spacer(minLength: 4); Text(tier.title).font(.subheadline.weight(.heavy)).foregroundStyle(Badge.text(tier)) }
+                            Track(value: tier.progress(n), style: LinearGradient(colors: [Badge.tones(tier).0.color, Badge.tones(tier).1.color], startPoint: .leading, endPoint: .trailing))
+                            Text(tier.next.map { sets(n) + " · " + $0.title.lowercased() + " від \($0.from)" } ?? sets(n)).font(.subheadline).foregroundStyle(Color.quiet).monospacedDigit()
+                        }
+                    }.accessibilityElement(children: .combine)
+                }
+            } footer: { Text("Ступінь росте від кількості виконаних робочих підходів. Вага на нього не впливає, а пропуски нічого не знижують.") }.card()
+        }
+        .journal().navigationTitle("Мої м’язи").navigationBarTitleDisplayMode(.inline)
+    }
+}
+/// Автори сторонніх матеріалів.
+struct Credits: View {
+    var body: some View {
+        List {
+            Section("3D-показ вправ") { Text("Модель тіла: MakeHuman, ліцензія CC0. Рухи, м’язи, тренажери й відео створено для Такту.") }.card()
+            Section("Схема м’язів") {
+                Text("Контури: react-native-body-highlighter 3.2.0, ліцензія MIT.")
+                Text(verbatim: Contour.license).font(.footnote.monospaced()).foregroundStyle(Color.quiet)
+            }.card()
+        }
+        .journal().navigationTitle("Використані матеріали").navigationBarTitleDisplayMode(.inline)
     }
 }
 /// Виміри тіла та персональні картки графіків.

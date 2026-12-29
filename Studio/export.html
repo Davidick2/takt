@@ -1,0 +1,25 @@
+<!doctype html><meta charset="utf-8"><script type="module">
+import{load}from'./rig.js';import{Stage}from'./render.js';import{read}from'./muscles.js';import*as S from'./scene.js';import{mux}from'./mp4.js';
+const q=new URLSearchParams(location.search),part=+q.get('p'),of=+q.get('of'),post=(n,b)=>fetch('/'+n,{method:'POST',body:b}),FPS=24,W=800,H=600,N=+(q.get('s')||60),log=[];
+try{
+const rig=await load(),map=await read(rig,'muscle.bin',2048),cat=await S.catalog(),st=new Stage(W,H,1536),sq=new Stage(400,400,1536);
+for(const s of[st,sq])s.hgt=s.texture(null,map.size,map.height,false);
+const list=q.get('ids')?q.get('ids').split(','):cat.map(e=>e.id).filter((_,i)=>i%of===part);
+const draw=async(id,s,a)=>{const n=new Blob([a]);return n};
+for(const id of list){const e=cat.find(x=>x.id===id),m=S.move(id),alb=map.albedo(S.heat(e)),t0=performance.now();st.alb=st.texture(st.alb,map.size,alb,true);sq.alb=sq.texture(sq.alb,map.size,alb,true);
+  const half=m.breath?36:28,hold=m.breath?0:6,seq=[],uniq=new Map();
+  if(m.cycle){const n=Math.round(m.cycle*FPS);const reps=Math.max(1,Math.round(2.4/m.cycle));for(let r=0;r<reps;r++)for(let i=0;i<n;i++)seq.push(i/n)}
+  else{const ez=k=>(1-Math.cos(Math.PI*k/half))/2;for(let i=0;i<hold;i++)seq.push(0);for(let i=0;i<half;i++)seq.push(ez(i));for(let i=0;i<hold;i++)seq.push(1);for(let i=half;i>0;i--)seq.push(ez(i))}
+  if(!q.get('nov')){const cam=S.camera(rig,id,W/H,{pad:1.1}),chunks=[];let conf=null,bad=null;
+  const enc=new VideoEncoder({output:(c,x)=>{const d=new Uint8Array(c.byteLength);c.copyTo(d);chunks.push({data:d,key:c.type==='key',ts:c.timestamp});if(x&&x.decoderConfig&&x.decoderConfig.description)conf=x.decoderConfig},error:x=>{bad=x}});
+  enc.configure({codec:'avc1.640028',width:W,height:H,framerate:FPS,bitrate:800000,bitrateMode:'variable',latencyMode:'quality',avc:{format:'avc'}});
+  for(let i=0;i<seq.length;i++){const k=seq[i].toFixed(4);let b=uniq.get(k);if(!b){const s=S.build(rig,id,seq[i]);b=await createImageBitmap(st.draw(s.v,s.ix,cam,{samples:N}));uniq.set(k,b)}
+    const f=new VideoFrame(b,{timestamp:Math.round(i*1e6/FPS),duration:Math.round(1e6/FPS)});enc.encode(f,{keyFrame:i===0});f.close();if(enc.encodeQueueSize>8)await new Promise(r=>setTimeout(r,5))}
+  await enc.flush();enc.close();if(bad)throw bad;for(const b of uniq.values())b.close();
+  if(chunks.some((c,i)=>i&&c.ts<=chunks[i-1].ts))throw Error('order '+id);
+  const v=mux(chunks,conf,W,H,FPS);await post(id+'.mp4',v);log.push([id,v.size,seq.length,uniq.size,Math.round(performance.now()-t0)].join(' '))}
+  const c2=S.camera(rig,id,1,{pad:1.08}),s=S.build(rig,id,m.still??.6);sq.draw(s.v,s.ix,c2,{samples:64,white:false});await post(id+'.webp',await sq.canvas.convertToBlob({type:'image/webp',quality:.86}));
+  await post(`export${part}.txt`,log.join('\n'))}
+}catch(e){await post('error.txt',String(e.stack||e))}
+await post(`export${part}.done`,'ok');
+</script>

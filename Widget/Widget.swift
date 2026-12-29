@@ -2,7 +2,7 @@ import WidgetKit
 import ActivityKit
 import SwiftUI
 
-private let mint = Color(red: 83 / 255, green: 225 / 255, blue: 193 / 255)
+private let brand = Color(red: 1, green: 0.72, blue: 0.24)
 struct Remaining: View {
     let v: TaktLive.ContentState
     var body: some View {
@@ -18,7 +18,7 @@ struct Line: View {
     var body: some View {
         let now = Date()
         if v.paused == nil, let end = v.until, end > now {
-            ProgressView(timerInterval: now...end, countsDown: true) { EmptyView() } currentValueLabel: { EmptyView() }.tint(mint).accessibilityHidden(true)
+            ProgressView(timerInterval: now...end, countsDown: true) { EmptyView() } currentValueLabel: { EmptyView() }.tint(brand).accessibilityHidden(true)
         }
     }
 }
@@ -33,20 +33,20 @@ struct Line: View {
                         Text(c.state.detail).font(.subheadline.weight(.semibold)).monospacedDigit()
                     }
                     Spacer(minLength: 0)
-                    Remaining(v: c.state).font(.system(size: 40, weight: .heavy).width(.expanded)).minimumScaleFactor(0.6).foregroundStyle(mint).frame(maxWidth: 150, alignment: .trailing)
+                    Remaining(v: c.state).font(.system(size: 40, weight: .heavy).width(.expanded)).minimumScaleFactor(0.6).foregroundStyle(brand).frame(maxWidth: 150, alignment: .trailing)
                 }
                 Line(v: c.state)
             }
             .padding()
-            .activityBackgroundTint(Color(red: 12 / 255, green: 16 / 255, blue: 19 / 255)).foregroundStyle(.white)
+            .activityBackgroundTint(Color(red: 12 / 255, green: 10 / 255, blue: 23 / 255)).foregroundStyle(.white)
         } dynamicIsland: { c in
             DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) { Text(c.state.name).font(.headline).lineLimit(2) }
-                DynamicIslandExpandedRegion(.trailing) { Remaining(v: c.state).font(.system(size: 28, weight: .heavy).width(.expanded)).minimumScaleFactor(0.6).foregroundStyle(mint).frame(maxWidth: 110, alignment: .trailing) }
+                DynamicIslandExpandedRegion(.trailing) { Remaining(v: c.state).font(.system(size: 28, weight: .heavy).width(.expanded)).minimumScaleFactor(0.6).foregroundStyle(brand).frame(maxWidth: 110, alignment: .trailing) }
                 DynamicIslandExpandedRegion(.bottom) { VStack(alignment: .leading, spacing: 8) { Text(c.state.detail).font(.subheadline.weight(.semibold)).monospacedDigit(); Line(v: c.state) }.frame(maxWidth: .infinity, alignment: .leading) }
-            } compactLeading: { Image(systemName: "dumbbell.fill").foregroundStyle(mint) }
-              compactTrailing: { Remaining(v: c.state).foregroundStyle(mint).frame(maxWidth: 52) }
-              minimal: { Remaining(v: c.state).foregroundStyle(mint).frame(maxWidth: 40).minimumScaleFactor(0.6) }
+            } compactLeading: { Image(systemName: "dumbbell.fill").foregroundStyle(brand) }
+              compactTrailing: { Remaining(v: c.state).foregroundStyle(brand).frame(maxWidth: 52) }
+              minimal: { Remaining(v: c.state).foregroundStyle(brand).frame(maxWidth: 40).minimumScaleFactor(0.6) }
         }
     }
 }
